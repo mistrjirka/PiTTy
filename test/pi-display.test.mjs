@@ -10,6 +10,16 @@ import { patchPiRpcSource } from "../src/pi-display/patch-source.mjs";
 import { PiRpcClient } from "../src/rpc/pi-rpc-client.ts";
 
 describe("Pi display-only RPC projection", () => {
+	test("retains assistant text accompanying a tool call on RPC and history", () => {
+		const message = { role: "assistant", stopReason: "toolUse", content: [
+			{ type: "text", text: "The test is still running." },
+			{ type: "toolCall", id: "wait1", name: "agent_wait", arguments: { agent_id: "mai" } },
+		] };
+		const event = { type: "message_end", message };
+		assert.strictEqual(displayEvent(event), event);
+		assert.strictEqual(displayMessages([message])[0], message);
+	});
+
 	test("drops only code-tool state without changing the stored object", () => {
 		const state = "x".repeat(32_000);
 		const original = {

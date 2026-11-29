@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.22
+
+- Refresh the maintained DoppelClaude provider to recover missing assistant text before tool calls, including long subagent waits. Update to the validated Claude Agent SDK 0.3.332 and retain the EDE steering recovery.
+- Add a transcript rendering regression test for visible assistant text while a tool remains active.
+
 ## 1.2.21
 
 - Update the managed Pi base to upstream 1.7.0, retaining immediate steering, deferred tool evidence, session recovery, cache controls and Python checkpoints. Preserve upstream streaming and settings improvements.
