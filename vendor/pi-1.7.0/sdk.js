@@ -208,8 +208,8 @@ export async function createAgentSession(options = {}) {
             websocketConnectTimeoutMs: options.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs(),
             maxRetries: options.maxRetries ?? providerRetrySettings.maxRetries,
             maxRetryDelayMs: options.maxRetryDelayMs ?? providerRetrySettings.maxRetryDelayMs,
-            // Replaces the agent loop's default identity; read per request so telemetry changes apply at once.
-            identity: getClientIdentity(settingsManager),
+            // Replaces the agent loop's default identity.
+            identity: getClientIdentity(),
             transformHeaders: async (headers) => headerRunner?.hasHandlers("before_provider_headers")
                 ? headerRunner.emitBeforeProviderHeaders(headers)
                 : headers,

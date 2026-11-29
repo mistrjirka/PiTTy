@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.21
+
+- Update the managed Pi base to upstream 1.7.0, retaining immediate steering, deferred tool evidence, session recovery, cache controls and Python checkpoints. Preserve upstream streaming and settings improvements.
+
 ## 1.2.19
 
 - Keep yielded code and child-agent status consistent across live views, inspection, and restored history. Publish deferred edits before child completion.

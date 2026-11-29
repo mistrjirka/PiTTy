@@ -103,6 +103,24 @@ const MarkdownSettingsSchema = Type.Object({
 const WarningSettingsSchema = Type.Object({
     anthropicExtraUsage: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.warnings.anthropicExtraUsage })),
 });
+const NoticeSettingsSchema = Type.Object({
+    cacheMisses: Type.Optional(Type.Boolean({
+        description: "Show a notice when a response re-bills a significant part of the prompt cache.",
+        default: SETTINGS_DEFAULTS.notices.cacheMisses,
+    })),
+    cacheWarming: Type.Optional(Type.Boolean({
+        description: "Show the cost of cache warming requests.",
+        default: SETTINGS_DEFAULTS.notices.cacheWarming,
+    })),
+    compactionCosts: Type.Optional(Type.Boolean({
+        description: "Show the cost of compactions and branch summaries.",
+        default: SETTINGS_DEFAULTS.notices.compactionCosts,
+    })),
+    reasoningDrops: Type.Optional(Type.Boolean({
+        description: "Show a notice when a provider drops reasoning items from a request.",
+        default: SETTINGS_DEFAULTS.notices.reasoningDrops,
+    })),
+});
 function codemodeMode(options) {
     return Type.Union([Type.Literal("on"), Type.Literal("only")], options);
 }
@@ -167,10 +185,6 @@ export const SettingsSchema = Type.Object({
     branchSummary: Type.Optional(BranchSummarySettingsSchema),
     retry: Type.Optional(RetrySettingsSchema),
     hideThinkingBlock: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.hideThinkingBlock })),
-    showCacheMissNotices: Type.Optional(Type.Boolean({
-        description: "Show cache cost and provider recovery notices.",
-        default: SETTINGS_DEFAULTS.showCacheMissNotices,
-    })),
     externalEditor: Type.Optional(Type.String({ description: "Command for Ctrl+G external editor; takes precedence over VISUAL and EDITOR." })),
     shellPath: Type.Optional(Type.String({
         description: "Custom shell path, for example for Cygwin on Windows, with support for leading ~ expansion.",
@@ -194,10 +208,6 @@ export const SettingsSchema = Type.Object({
     collapseChangelog: Type.Optional(Type.Boolean({
         description: "Show the condensed changelog after update; use /changelog for the full changelog.",
         default: SETTINGS_DEFAULTS.collapseChangelog,
-    })),
-    enableInstallTelemetry: Type.Optional(Type.Boolean({
-        description: "Send an anonymous version and update ping after changelog-detected updates.",
-        default: SETTINGS_DEFAULTS.enableInstallTelemetry,
     })),
     enableAnalytics: Type.Optional(Type.Boolean({
         description: "Opt in to analytics data sharing.",
@@ -258,6 +268,7 @@ export const SettingsSchema = Type.Object({
     showHardwareCursor: Type.Optional(Type.Boolean({ description: "Show the terminal cursor while still positioning it for IME." })),
     markdown: Type.Optional(MarkdownSettingsSchema),
     warnings: Type.Optional(WarningSettingsSchema),
+    notices: Type.Optional(NoticeSettingsSchema),
     codemode: Type.Optional(CodemodeSettingsSchema),
     sessionDir: Type.Optional(Type.String({
         description: "Custom session storage directory, in the same format as the --session-dir CLI flag.",
@@ -301,4 +312,8 @@ export const SettingsSchema = Type.Object({
         deprecated: true,
     })),
     websockets: Type.Optional(Type.Boolean({ description: "Legacy setting migrated to transport.", deprecated: true })),
+    showCacheMissNotices: Type.Optional(Type.Boolean({
+        description: "Legacy setting migrated to notices.",
+        deprecated: true,
+    })),
 }, { additionalProperties: true });

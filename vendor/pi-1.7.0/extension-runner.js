@@ -72,7 +72,8 @@ function isUserBashEventResult(value) {
         (resultRecord.exitCode === undefined || typeof resultRecord.exitCode === "number") &&
         typeof resultRecord.cancelled === "boolean" &&
         typeof resultRecord.truncated === "boolean" &&
-        (resultRecord.fullOutputPath === undefined || typeof resultRecord.fullOutputPath === "string"));
+        (resultRecord.fullOutputPath === undefined || typeof resultRecord.fullOutputPath === "string") &&
+        (resultRecord.fullOutputError === undefined || typeof resultRecord.fullOutputError === "string"));
 }
 /**
  * Helper function to emit session_shutdown event to extensions.

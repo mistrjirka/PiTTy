@@ -1,6 +1,6 @@
 {
   "name": "pitty-pi-ui",
-  "version": "1.2.20",
+  "version": "1.2.21",
   "private": false,
   "type": "module",
   "description": "PiTTy: a fast, extensible OpenTUI frontend for the Pi coding agent",
