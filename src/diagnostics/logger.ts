@@ -66,7 +66,8 @@ function sanitize(value: unknown, key = "", depth = 0): unknown {
   if (typeof value === "object") {
     const output: Record<string, unknown> = {};
     for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>).slice(0, 200)) {
-      output[childKey] = sanitize(childValue, childKey, depth + 1);
+      output[childKey] = childKey === "data" && (value as Record<string, unknown>).type === "image"
+        ? "<image data omitted>" : sanitize(childValue, childKey, depth + 1);
     }
     return output;
   }

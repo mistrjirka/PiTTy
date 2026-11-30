@@ -1,3 +1,5 @@
+import type { PromptImage } from "../state/prompt-images.ts";
+
 /** Fork RPC queue data. IDs identify messages, including repeated text. */
 export type QueuedMessage = {
 	id: string;
@@ -12,7 +14,7 @@ export type QueueState = {
 
 export type QueueCommand =
 	| { type: "get_queue" }
-	| { type: "update_queued_message"; messageId: string; message: string; expectedRevision?: number }
+	| { type: "update_queued_message"; messageId: string; message: string; images?: PromptImage[]; expectedRevision?: number }
 	| { type: "remove_queued_message"; messageId: string; expectedRevision?: number }
 	| { type: "combine_queued_messages"; messageIds: string[]; expectedRevision?: number };
 

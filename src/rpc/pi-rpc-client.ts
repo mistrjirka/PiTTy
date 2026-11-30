@@ -1,6 +1,7 @@
 /** Typed Pi RPC command API built on the process and framing transport. */
 
 import { parseProviderUsageSnapshot, type ProviderUsageSnapshot } from "../integrations/provider-usage.ts";
+import { promptImageReferences, promptImageStore } from "../state/prompt-images.ts";
 import type { ThinkingLevel } from "./pi-rpc-transport.ts";
 import { PiRpcTimeoutError, PiRpcTransport } from "./pi-rpc-transport.ts";
 
@@ -30,20 +31,24 @@ export class PiRpcClient extends PiRpcTransport {
 		streamingBehavior?: "steer" | "followUp",
 		messageId?: string,
 	): Promise<void> {
+		const images = promptImageStore.resolve(message);
 		this.data(await this.request({
 			type: "prompt",
 			message,
+			...(images.length ? { images } : {}),
 			...(streamingBehavior ? { streamingBehavior } : {}),
 			...(messageId ? { messageId } : {}),
 		}));
 	}
 
 	async steer(message: string, messageId?: string): Promise<void> {
-		this.data(await this.request({ type: "steer", message, ...(messageId ? { messageId } : {}) }));
+		const images = promptImageStore.resolve(message);
+		this.data(await this.request({ type: "steer", message, ...(images.length ? { images } : {}), ...(messageId ? { messageId } : {}) }));
 	}
 
 	async followUp(message: string, messageId?: string): Promise<void> {
-		this.data(await this.request({ type: "follow_up", message, ...(messageId ? { messageId } : {}) }));
+		const images = promptImageStore.resolve(message);
+		this.data(await this.request({ type: "follow_up", message, ...(images.length ? { images } : {}), ...(messageId ? { messageId } : {}) }));
 	}
 
 	private queueData(value: unknown): QueueState {
@@ -56,9 +61,14 @@ export class PiRpcClient extends PiRpcTransport {
 		return this.queueData(this.data(await this.request({ type: "get_queue" })));
 	}
 
-	async updateQueuedMessage(messageId: string, message: string, expectedRevision?: number): Promise<QueueState> {
+	async updateQueuedMessage(messageId: string, message: string, expectedRevision?: number, previousMessage?: string): Promise<QueueState> {
+		const references = promptImageReferences(message);
+		const previousReferences = promptImageReferences(previousMessage ?? "");
+		const imagesChanged = references.join(",") !== previousReferences.join(",");
+		const images = imagesChanged ? promptImageStore.resolve(message) : undefined;
 		return this.queueData(this.data(await this.request({
 			type: "update_queued_message", messageId, message,
+			...(images !== undefined ? { images } : {}),
 			...(expectedRevision !== undefined ? { expectedRevision } : {}),
 		})));
 	}

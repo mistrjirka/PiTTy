@@ -66,6 +66,7 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 | `Shift+Enter` | Insert a newline |
 | `Alt+Up` | Edit the last pending message |
 | `Up` / `Down` on an empty single-line prompt | Browse session-local prompt history |
+| `Ctrl+V` | Paste a screenshot/image or text from the local clipboard |
 | `Ctrl+C` with a nonempty draft | Clear the draft and save it to prompt history |
 | Mouse wheel / `PgUp` / `PgDn` | Scroll the active transcript |
 | `Ctrl+Home` / `Ctrl+End` | Jump to the beginning or latest message |
@@ -229,3 +230,7 @@ Run the regular `pi` interface, complete `/login`, exit Pi, and start PiTTy agai
 ### Background jobs
 
 Install `pi install npm:pi-bg-bash` to enable the optional background shell tools. While a Pi session is active, the right sidebar shows up to 100 current or recent jobs. Select a job to inspect its original command, current status, and scrollable output. **Older**, **Newer**, and **Latest** navigate 64-KiB output pages. **Analyze with Pi** is opt-in and sends the selected page to Pi. The viewer is read-only and does not consume the `bash_output` cursor.
+
+### Pasting images
+
+With the main prompt focused, copy an image or screenshot and press `Ctrl+V`. PiTTy inserts an image reference; Enter submits the original image as a native Pi attachment. Delete the reference to remove it. Attachments are held in memory for the current PiTTy process and follow the draft or queued message. Use an image-capable model. Clipboard images are limited to 16 MiB each and 32 MiB per message. Ordinary terminal text paste continues to work; standard SSH sessions do not expose the client image clipboard to the remote PiTTy process.

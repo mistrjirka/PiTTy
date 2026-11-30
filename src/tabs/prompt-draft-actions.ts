@@ -1,5 +1,7 @@
 /** One session's prompt draft and collapsed-paste editing policy. */
-import type { KeyEvent, PasteEvent, TextareaRenderable } from "@opentui/core";
+import { PasteEvent, type KeyEvent, type TextareaRenderable, type ClipboardReadResult } from "@opentui/core";
+import { promptImageDeletionRange, promptImageStore, PROMPT_IMAGE_TYPES } from "../state/prompt-images.ts";
+import { readPromptClipboard } from "./prompt-clipboard.ts";
 import type { Setter } from "solid-js";
 import { queuedPromptMatchesDraft, type SessionDrafts, sessionDrafts } from "../state/input-continuity.ts";
 import { createPromptPasteBlock, expandPromptPasteTokens, insertPromptPasteBlock, promptPasteDeletionRange, promptPasteRange, prunePromptPasteBlocks, shouldCollapsePromptPaste } from "../state/paste-blocks.ts";
@@ -18,6 +20,7 @@ export interface PromptDraftPorts {
 	setPromptCursorOffset: Setter<number>;
 	setCommandSuggestionIndex: Setter<number>;
 	toast: (text: string, tone: Toast["tone"], duration?: number) => void;
+	readClipboard?: () => Promise<ClipboardReadResult>;
 }
 
 export interface PromptDraftActions {
@@ -143,6 +146,12 @@ export function createPromptDraftActions(
 	};
 	const handlePromptKeyDown = (event: KeyEvent) => {
 		const prompt = ports.getPrompt();
+		if (prompt?.focused && event.name === "v" && event.ctrl && !event.meta && !event.option && !event.super) {
+			event.preventDefault();
+			event.stopPropagation();
+			void pasteClipboard();
+			return;
+		}
 		if (!prompt || (event.name !== "backspace" && event.name !== "delete"))
 			return;
 		const direction = event.name === "backspace" ? "backward" : "forward";
@@ -152,7 +161,7 @@ export function createPromptDraftActions(
 			prompt.cursorOffset,
 			direction,
 			prompt.getSelection(),
-		);
+		) ?? promptImageDeletionRange(prompt.plainText, prompt.cursorOffset, direction, prompt.getSelection());
 		if (!range) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -219,6 +228,59 @@ export function createPromptDraftActions(
 			`Pasted ${block.lineCount} line${block.lineCount === 1 ? "" : "s"}. Paste again or click to expand.`,
 			"info",
 		);
+	};
+
+	let clipboardPending = false;
+	const pasteClipboard = async () => {
+		const prompt = ports.getPrompt();
+		if (!prompt || clipboardPending) return;
+		const runtimeId = ports.activeRuntime().id;
+		const sessionKey = ports.currentSessionKey();
+		const originalText = prompt.plainText;
+		const originalCursor = prompt.cursorOffset;
+		const originalSelection = prompt.getSelection();
+		clipboardPending = true;
+		try {
+			const result = await (ports.readClipboard ?? readPromptClipboard)();
+			// A slow clipboard request must never paste into a different draft.
+			if (ports.getPrompt() !== prompt || !prompt.focused ||
+				ports.activeRuntime().id !== runtimeId || ports.currentSessionKey() !== sessionKey ||
+				prompt.plainText !== originalText || prompt.cursorOffset !== originalCursor ||
+				JSON.stringify(prompt.getSelection()) !== JSON.stringify(originalSelection)) return;
+			if (result.status !== "read") {
+				if (result.status === "limit-exceeded") ports.toast("Clipboard exceeds the 16 MiB limit.", "warning");
+				else if (result.status === "empty") ports.toast("Clipboard is empty.", "info");
+				else ports.toast("Cannot read the host clipboard. Use your terminal's paste shortcut for text.", "warning");
+				return;
+			}
+			const { bytes, mimeType } = result.representation;
+			if ((PROMPT_IMAGE_TYPES as readonly string[]).includes(mimeType)) {
+				const token = promptImageStore.add(bytes, mimeType);
+				const start = originalSelection?.start ?? originalCursor;
+				const end = originalSelection?.end ?? start;
+				const leading = start > 0 && !/\s/.test(originalText[start - 1] ?? "") ? " " : "";
+				const trailing = end === originalText.length || !/\s/.test(originalText[end] ?? "") ? " " : "";
+				const inserted = leading + token + trailing;
+				syncMainDraft(originalText.slice(0, start) + inserted + originalText.slice(end), true);
+				prompt.cursorOffset = start + inserted.length;
+				ports.setPromptCursorOffset(prompt.cursorOffset);
+				ports.setCommandSuggestionIndex(0);
+				ports.toast("Image attached. Delete its reference to remove it.", "success");
+			} else if (mimeType.startsWith("text/plain")) {
+				const event = new PasteEvent(bytes);
+				handlePromptPaste(event);
+				if (!event.defaultPrevented) {
+					prompt.deleteSelection();
+					prompt.insertText(new TextDecoder().decode(bytes));
+				}
+			} else {
+				ports.toast("Unsupported clipboard content.", "warning");
+			}
+		} catch (error) {
+			ports.toast(error instanceof Error ? error.message : String(error), "warning");
+		} finally {
+			clipboardPending = false;
+		}
 	};
 
 	return {

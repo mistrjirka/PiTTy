@@ -157,7 +157,7 @@ export function createQueuedInputActions(ports: QueuedInputPorts): QueuedInputAc
 			if (current.text !== currentEdit.text)
 				throw new Error("That queued message changed. Cancel this edit and open it again. Your text is still in the editor.");
 			if (currentEdit.source === "pi") {
-				apply(runtime, await runtime.client.updateQueuedMessage(currentEdit.id, text, runtime.conversation.queue?.revision), sessionId);
+				apply(runtime, await runtime.client.updateQueuedMessage(currentEdit.id, text, runtime.conversation.queue?.revision, currentEdit.text), sessionId);
 			} else {
 				runtime.queuedFollowUps = runtime.queuedFollowUps.map((entry) =>
 					entry.id === currentEdit.id ? { ...entry, text } : entry);
