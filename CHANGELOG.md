@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.28
+
+- Paste local clipboard screenshots and images into the main prompt with Ctrl+V, including multiple attachments and queued messages.
+- Keep image data separate from text and omit image bytes from PiTTy diagnostic logs.
+- Ordinary terminal text paste remains available. Remote SSH clipboard images are not yet supported; use a local PiTTy session and an image-capable model.
+
 ## 1.2.27
 
 - Route identical final-row Mermaid return edges through a shared line below the nodes, avoiding misleading side connections between neighboring boxes.
