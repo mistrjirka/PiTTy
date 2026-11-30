@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.24
+
+- Render wide and tall Mermaid diagrams in scrollable terminal viewports rather than falling back to source code. Scroll horizontally when needed and vertically for long diagrams.
+- Clarify exact MCP tool names in the maintained DoppelClaude provider to reduce rejected short-name tool calls.
+
 ## 1.2.23
 
 - Fix interactive code-mode reliability: dynamic Python types, persistent imports, and fresh/reset sessions preloaded with re, json, pathlib/Path, os and math.

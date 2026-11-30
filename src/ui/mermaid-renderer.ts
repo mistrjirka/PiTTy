@@ -1,6 +1,6 @@
 /** Inline Mermaid diagrams for Markdown code fences. Runs locally, without a browser or shell. */
 import {
-	BoxRenderable, TextRenderable, createMarkdownCodeBlockRenderer,
+	BoxRenderable, ScrollBoxRenderable, TextRenderable, createMarkdownCodeBlockRenderer,
 	type MarkdownCodeBlock, type MarkdownOptions, type MarkdownRenderable,
 } from "@opentui/core";
 import { renderMermaidASCII } from "beautiful-mermaid";
@@ -9,9 +9,12 @@ import { colors } from "./theme.ts";
 
 const MAX_SOURCE_LENGTH = 6_000;
 const MAX_SOURCE_LINES = 100;
-const MAX_DIAGRAM_LENGTH = 20_000;
-const MAX_DIAGRAM_ROWS = 75;
-const MAX_DIAGRAM_COLUMNS = 160;
+// Resource limits, not viewport limits. Oversized diagrams scroll instead of
+// falling back to their source simply because the terminal is narrow.
+const MAX_DIAGRAM_LENGTH = 100_000;
+const MAX_DIAGRAM_ROWS = 1_000;
+const MAX_DIAGRAM_COLUMNS = 2_000;
+const MAX_VIEWPORT_ROWS = 30;
 
 export function renderMermaidInTerminal(source: string): string | undefined {
 	if (!source.trim() || source.length > MAX_SOURCE_LENGTH ||
@@ -26,7 +29,7 @@ export function renderMermaidInTerminal(source: string): string | undefined {
 		const lines = output.split("\n");
 		if (!output.trim() || output.length > MAX_DIAGRAM_LENGTH ||
 			lines.length > MAX_DIAGRAM_ROWS ||
-			lines.some((line) => line.length > MAX_DIAGRAM_COLUMNS)) return undefined;
+			lines.some((line) => Bun.stringWidth(line) > MAX_DIAGRAM_COLUMNS)) return undefined;
 		return output;
 	} catch {
 		// Show original Mermaid code for malformed or unsupported diagrams.
@@ -57,10 +60,22 @@ export function createMermaidBlockRenderer(
 				width: "100%", flexDirection: "column", flexShrink: 0,
 				paddingLeft: 1, marginTop: 1, marginBottom: 1,
 			});
+			const lines = rendered.split("\n");
+			const rows = lines.length;
+			const columns = Math.max(...lines.map((line) => Bun.stringWidth(line)));
+			const viewport = new ScrollBoxRenderable(ctx, {
+				id: `${panel.id}-scroll`, width: "100%",
+				height: Math.min(rows, MAX_VIEWPORT_ROWS) + 1, flexShrink: 0,
+				scrollX: true, scrollY: rows > MAX_VIEWPORT_ROWS,
+				focusable: false, viewportCulling: true,
+				horizontalScrollbarOptions: { showArrows: true },
+				verticalScrollbarOptions: { showArrows: false },
+			});
 			const diagram = new TextRenderable(ctx, {
-				id: `${panel.id}-diagram`, content: rendered,
+				id: `${panel.id}-diagram`, content: rendered, width: columns, height: rows,
 				fg: colors.text, wrapMode: "none", selectable: true, flexShrink: 0,
 			});
+			viewport.add(diagram);
 			const source = new TextRenderable(ctx, {
 				id: `${panel.id}-source`, content: cleanTerminalText(block.text),
 				fg: colors.muted, wrapMode: "word", selectable: true,
@@ -74,13 +89,13 @@ export function createMermaidBlockRenderer(
 					event.stopPropagation();
 					const showingSource = !source.visible;
 					source.visible = showingSource;
-					diagram.visible = !showingSource;
+					viewport.visible = !showingSource;
 					label.content = showingSource
 						? "Mermaid source · show diagram" : "Mermaid diagram · show source";
 				},
 			});
 			panel.add(label);
-			panel.add(diagram);
+			panel.add(viewport);
 			panel.add(source);
 			return panel;
 		},

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ScrollBoxRenderable } from "@opentui/core";
 import { MessageView } from "../src/ui/message.tsx";
 import { renderMermaidInTerminal } from "../src/ui/mermaid-renderer.ts";
 import { mount } from "./render-helpers/mount.tsx";
@@ -78,6 +79,57 @@ test("bad or unsupported Mermaid syntax preserves the original Markdown fence", 
 		const frame = setup.captureCharFrame();
 		expect(frame).toContain("notADiagram X");
 		expect(frame).not.toContain("Mermaid diagram · show source");
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("wide Mermaid diagrams have an interactive horizontal scrollbar", async () => {
+	const diagram = "graph LR\nA[Start " + "x".repeat(165) + "] --> B[End marker]";
+	expect(renderMermaidInTerminal(diagram)).toContain("End marker");
+	const setup = await mount(() => <MessageView item={assistant(
+		"```mermaid\n" + diagram + "\n```",
+	)} showThinking toolExpanded={false} />, 80, 34);
+	try {
+		const scroll = setup.renderer.root.findDescendantById(
+			"mermaid-test-answer-markdown-mermaid-0-scroll",
+		) as ScrollBoxRenderable;
+		expect(scroll).toBeInstanceOf(ScrollBoxRenderable);
+		expect(scroll.scrollWidth).toBeGreaterThan(scroll.viewport.width);
+		expect(scroll.horizontalScrollBar.visible).toBe(true);
+		expect(scroll.verticalScrollBar.visible).toBe(false);
+		expect(setup.captureCharFrame()).not.toContain("End marker");
+		const bar = scroll.horizontalScrollBar;
+		await setup.mockMouse.click(bar.screenX + bar.width - 1, bar.screenY);
+		await setup.flush();
+		expect(scroll.scrollLeft).toBeGreaterThan(0);
+		scroll.scrollTo({ x: Infinity, y: 0 });
+		await setup.flush();
+		expect(setup.captureCharFrame()).toContain("End marker");
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("tall Mermaid diagrams scroll vertically instead of falling back to source", async () => {
+	const diagram = "sequenceDiagram\nparticipant A\nparticipant B\n" +
+		Array.from({ length: 34 }, (_, i) => "A->>B: Node " + i).join("\n");
+	expect(renderMermaidInTerminal(diagram)!.split("\n").length).toBeGreaterThan(75);
+	const setup = await mount(() => <MessageView item={assistant(
+		"```mermaid\n" + diagram + "\n```",
+	)} showThinking toolExpanded={false} />, 80, 45);
+	try {
+		const scroll = setup.renderer.root.findDescendantById(
+			"mermaid-test-answer-markdown-mermaid-0-scroll",
+		) as ScrollBoxRenderable;
+		expect(scroll).toBeInstanceOf(ScrollBoxRenderable);
+		expect(scroll.scrollHeight).toBeGreaterThan(scroll.viewport.height);
+		expect(scroll.verticalScrollBar.visible).toBe(true);
+		expect(scroll.horizontalScrollBar.visible).toBe(false);
+		expect(setup.captureCharFrame()).toContain("Node 0");
+		scroll.scrollTo({ x: 0, y: Infinity });
+		await setup.flush();
+		expect(setup.captureCharFrame()).toContain("Node 33");
 	} finally {
 		setup.renderer.destroy();
 	}
