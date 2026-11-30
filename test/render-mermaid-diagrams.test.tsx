@@ -34,6 +34,13 @@ test("Mermaid preserves outgoing edges from END inside subgraphs", () => {
 	expect(diagram).toEqual(renderMermaidInTerminal(source.replaceAll("END", "TURN_END")));
 });
 
+test("Mermaid merges identical terminal return edges below their nodes", () => {
+	const source = "flowchart TD\nM[Model] --> O{Output}\nO --> A[Topic] & B[Skill]\nA & B -->|result| M";
+	const diagram = renderMermaidInTerminal(source);
+	expect(diagram?.split("\n").at(-1)).toMatch(/└─+┴─+┘$/);
+	expect(diagram?.match(/result/g)?.length).toBe(1);
+});
+
 test("Mermaid retains XY charts using the fallback renderer", () => {
 	expect(renderMermaidInTerminal('xychart-beta\n title "Revenue"\n x-axis [A, B]\n y-axis "Units" 0 --> 10\n bar [3, 8]')).toContain("Revenue");
 });

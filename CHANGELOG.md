@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.27
+
+- Route identical final-row Mermaid return edges through a shared line below the nodes, avoiding misleading side connections between neighboring boxes.
+
 ## 1.2.26
 
 - Use the pinned PiTTy-maintained Lovely Mermaid fork for terminal diagrams, including the uppercase END parser fix, author-defined colors and visible parse warnings. Preserve the existing scroll and source controls, with Beautiful Mermaid as a fallback for unsupported diagram types.
