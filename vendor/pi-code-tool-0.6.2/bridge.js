@@ -28,17 +28,24 @@ export function createPiBridgeTools(cwd, options = {}) {
     return [
         ...readOnly.map((factory) => wrapPiTool(factory(cwd), false, options)),
         ...mutating.map((factory) => wrapPiTool(factory(cwd), gate, options)),
+        ...(options.exclude === 'bash' ? [] : [wrapPiTool(createBashTool(cwd), gate, options, true)]),
     ].filter((tool) => tool.name !== options.exclude);
 }
-function wrapPiTool(tool, requiresApproval, options) {
+function wrapPiTool(tool, requiresApproval, options, structured = false) {
     const currentTool = () => options.getContext?.()?.tools?.find((entry) => entry.name === tool.name) ?? tool;
     let counter = 0;
     return {
-        name: tool.name,
-        get description() { return firstSentences(currentTool().description); },
+        name: structured ? 'bash_result' : tool.name,
+        get description() {
+            return structured
+                ? 'Execute bash once and return output and exit status, including nonzero exits. Detached tasks return a task ID, not an exit code. Permission, abort and timeout errors still raise.'
+                : firstSentences(currentTool().description);
+        },
         get params() { return schemaToParams(currentTool().parameters); },
-        returns: 'str',
-        returnsDescription: piToolReturnsDescription(tool.name),
+        returns: structured ? 'dict' : 'str',
+        returnsDescription: structured
+            ? 'dict with output, exit_code (None until known), truncated, optional task_id, full_output_path, full_output_error, wall_time_seconds. Older Pi without structured results cannot provide an exact exit code.'
+            : piToolReturnsDescription(tool.name),
         requiresApproval,
         async execute(args, kwargs) {
             const context = options.getContext?.();
@@ -63,13 +70,19 @@ function wrapPiTool(tool, requiresApproval, options) {
             try {
                 if (context?.executeTool) {
                     const outcome = await context.executeTool(tool.name, input, { signal: context.signal });
-                    if (outcome.isError)
-                        throw new HostToolError(resultText(outcome.result), 'RuntimeError');
                     result = outcome.result;
+                    if (structured)
+                        return shellResult(result, outcome.isError);
+                    if (outcome.isError)
+                        throw new HostToolError(resultText(result), 'RuntimeError');
                 }
                 else {
                     // No session dispatcher exists in older Pi or standalone bridge use.
                     result = await tool.execute(`bridge-${tool.name}-${counter++}`, input, context?.signal);
+                    if (structured)
+                        return shellResult(result, result.isError === true);
+                    if (result.isError)
+                        throw new HostToolError(resultText(result), 'RuntimeError');
                 }
             }
             catch (error) {
@@ -80,6 +93,29 @@ function wrapPiTool(tool, requiresApproval, options) {
             return resultText(result);
         },
     };
+}
+/** Never guess an exit code from user-controlled command output or retry a command. */
+function shellResult(result, isError) {
+    const value = result.structuredContent;
+    if (value && typeof value === 'object') {
+        const data = value;
+        const taskId = typeof data.task_id === 'string' && data.task_id ? data.task_id : undefined;
+        const hasExit = Number.isInteger(data.exit_code);
+        if (typeof data.output === 'string' && typeof data.truncated === 'boolean' &&
+            ((hasExit && !taskId && (!isError || data.exit_code !== 0)) || (taskId && !isError && !hasExit))) {
+            return {
+                output: data.output, exit_code: hasExit ? data.exit_code : null, truncated: data.truncated,
+                ...(taskId ? { task_id: taskId } : {}),
+                ...(typeof data.full_output_path === 'string' ? { full_output_path: data.full_output_path } : {}),
+                ...(typeof data.full_output_error === 'string' ? { full_output_error: data.full_output_error } : {}),
+                ...(typeof data.wall_time_seconds === 'number' ? { wall_time_seconds: data.wall_time_seconds } : {}),
+            };
+        }
+    }
+    if (isError)
+        throw new HostToolError(resultText(result), 'RuntimeError');
+    // Without a structured result (older/custom Pi), do not invent an exit code.
+    return { output: resultText(result), exit_code: null, truncated: null };
 }
 function resultText(result) {
     return result.content

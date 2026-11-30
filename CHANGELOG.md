@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.23
+
+- Fix interactive code-mode reliability: dynamic Python types, persistent imports, and fresh/reset sessions preloaded with re, json, pathlib/Path, os and math.
+- Add regex replacement and mounted path glob helpers, structured shell results (including nonzero exit codes and detached tasks), and actionable sandbox errors. Normalize harmless optional-field placeholders without executing mixed control requests.
+- Preserve old Python checkpoints with their original checker and helper set; only an explicit reset discards the old heap. Keep saved-tool validation strict and filesystem isolation intact.
+- Align model-facing instructions with actual interpreter capabilities, partial host effects, output retrieval, and shell permissions.
+
 ## 1.2.22
 
 - Refresh the maintained DoppelClaude provider to recover missing assistant text before tool calls, including long subagent waits. Update to the validated Claude Agent SDK 0.3.332 and retain the EDE steering recovery.

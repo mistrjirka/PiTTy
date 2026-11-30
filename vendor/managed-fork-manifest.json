@@ -158,7 +158,7 @@
   "codeTool": {
     "version": "0.6.2",
     "originalExtensionSha256": "7b19b6f7eb57b08895cb796921293ea57aee0adaa3639b67d867305c89026018",
-    "forkCommit": "bcb1a198b8fd8ce90a615ce6455dd9fe52e44f0a",
+    "forkCommit": "ece0c59208f8ccb858e66c8b870825981b54ebdc",
     "forkRepository": "https://github.com/mistrjirka/pi-code-tool",
     "modules": [
       {
@@ -229,14 +229,14 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "04969f18452e999b677d723631d32ee9c9423c33e11e8cc9054734d23446f798",
+    "vendor/pi-code-tool-0.6.2/extension.js": "6ad6f3266b54814c3aeb6ee8968b5fb3121a9a93692521e3da5aa53b7ebfc582",
     "vendor/pi-code-tool-0.6.2/state-codec.js": "8871bfcd41753b85e3cb114d09ce25d8c9d475371b9e8a33d3e24ed1d96edf1b",
-    "vendor/pi-code-tool-0.6.2/bridge.js": "86075fa5ef6dfdcdef83388f6f92361ba9f786b7aa615edb7103c71c5d4231b6",
+    "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
     "vendor/monty-runtime/package-lock.json": "a473a9780f3a837989002996eaf68428bd1e89885a6ebdd39a4436e93bc4391f",
-    "vendor/pi-code-tool-0.6.2/runner.js": "c070bc60045d24ade3719250e45a66ed3c957c11b8792b25c47a4b0f5291547d",
-    "vendor/pi-code-tool-0.6.2/session.js": "4d9617d7c96b36392638346087bbf6229730309720d3e5e3fbcfe758c99ddbdf",
-    "vendor/pi-code-tool-0.6.2/registry.js": "e106c40bc1d4d81f722ce9dd635a9ea9d43b4fc4918c676d4fa4a556f013638f",
+    "vendor/pi-code-tool-0.6.2/runner.js": "123389e866e6a253548f5606cc913e78ee111e9d2f335b11313792293b0ff9f1",
+    "vendor/pi-code-tool-0.6.2/session.js": "6dc43980a41eb531d969b9d77cb1ec4f34a396d123a2a76746130cf846b753b4",
+    "vendor/pi-code-tool-0.6.2/registry.js": "c2231341b84c4103893ee01ce1efb52eda60e4d3462f92f3825b65fffbd6fc2d",
     "vendor/pi-code-tool-0.6.2/capabilities.js": "48aa0652819dc0cf1625dd939e898d8c99d74393689d70e6bc2bce9531aee3ea",
     "vendor/pi-code-tool-0.6.2/toolstore.js": "5e472dc0ad8c3dbb4190da3893292d07d7513d94e1a0c3f19c17205e966b8dec",
     "vendor/pi-code-tool-0.6.2/types.js": "2c2691b9b497dffc3216ffb8b6e499f9df7deea145c0591cda260129f8a923f1",

@@ -25,6 +25,77 @@ import { decodeSessionState, encodeSessionState } from './state-codec.js';
 import { CodeOutput, OUTPUT_PREVIEW_BYTES, readCodeOutput } from './output.js';
 import { CodeCell, readCodeCell } from './execution.js';
 const DEFAULT_TOOL_NAME = 'code';
+const DEFAULT_IMPORTS = ['re', 'json', 'pathlib', 'os', 'math'];
+// Pure sandbox Python: all path operations use the existing read-only mount.
+// These are named helpers, not monkey patches to Monty's native modules.
+const COMPATIBILITY_PRELUDE = String.raw `
+def re_subn(pattern, repl, text, count=0, flags=0):
+    import re
+    if count < 0:
+        return (text, 0)
+    matches = re.finditer(pattern, text, flags=flags)
+    if isinstance(repl, str):
+        n = len(list(matches))
+        return (re.sub(pattern, repl, text, count=count, flags=flags), min(n, count) if count else n)
+    parts = []
+    end = 0
+    n = 0
+    for m in matches:
+        if count and n >= count:
+            break
+        parts.append(text[end:m.start()])
+        parts.append(repl(m))
+        end = m.end()
+        n += 1
+    parts.append(text[end:])
+    return ("".join(parts), n)
+
+def re_sub(pattern, repl, text, count=0, flags=0):
+    return re_subn(pattern, repl, text, count, flags)[0]
+
+def _code_glob_regex(segment):
+    import re
+    out = ""
+    for ch in segment:
+        if ch == "*":
+            out += ".*"
+        elif ch == "?":
+            out += "."
+        else:
+            out += re.escape(ch)
+    return out
+
+def path_glob(root, pattern):
+    import pathlib
+    import re
+    if not pattern or pattern.startswith("/") or "[" in pattern or "]" in pattern:
+        raise ValueError("path_glob needs a relative pattern using *, ?, and **; bracket classes are not supported")
+    segments = [part for part in pattern.split("/") if part and part != "."]
+    if ".." in segments or not segments:
+        raise ValueError("path_glob does not support parent traversal or an empty pattern")
+    pending = [(pathlib.Path(root), 0)]
+    found = []
+    while pending:
+        path, i = pending.pop()
+        if i == len(segments):
+            found.append(path)
+            continue
+        if not path.is_dir():
+            continue
+        segment = segments[i]
+        if segment == "**":
+            pending.append((path, i + 1))
+            for child in path.iterdir():
+                if not child.is_symlink() and child.is_dir():
+                    pending.append((child, i))
+        else:
+            regex = _code_glob_regex(segment)
+            for child in path.iterdir():
+                if re.fullmatch(regex, child.name):
+                    if i + 1 < len(segments) or not pattern.endswith("/") or child.is_dir():
+                        pending.append((child, i + 1))
+    return sorted(set(found), key=str)
+`;
 /**
  * Labels of the gated-call approval dialog. pi's `ctx.ui.select` returns the
  * chosen label string, so these are load-bearing for routing the decision —
@@ -36,13 +107,13 @@ export const APPROVAL_CHOICES = {
     suspend: 'Decide later (suspends the script, resumable any time)',
 };
 const PythonParams = Type.Object({
-    output: Type.Optional(Type.String({ description: 'Read saved output by id. Does not execute Python. Use offset for the next page.' })),
-    offset: Type.Optional(Type.Integer({ minimum: 0, description: 'Byte offset returned by the previous output page.' })),
-    limit: Type.Optional(Type.Integer({ minimum: 4, maximum: OUTPUT_PREVIEW_BYTES, description: 'Maximum saved output bytes to read.' })),
-    wait: Type.Optional(Type.String({ description: 'Collect an existing running cell by id. Never reruns its code.' })),
-    cancel: Type.Optional(Type.String({ description: 'Cancel a running cell by id and collect its result. Completed effects remain.' })),
+    output: Type.Optional(Type.String({ description: 'Read saved output by real id (omit for execution). Does not execute Python. Use offset for the next page.' })),
+    offset: Type.Optional(Type.Integer({ minimum: 0, description: 'Only for output retrieval: byte offset returned by the previous page.' })),
+    limit: Type.Optional(Type.Integer({ minimum: 4, maximum: OUTPUT_PREVIEW_BYTES, description: 'Only for output retrieval: maximum saved output bytes to read.' })),
+    wait: Type.Optional(Type.String({ description: 'Collect an existing running cell by real id (omit for execution). Never reruns its code.' })),
+    cancel: Type.Optional(Type.String({ description: 'Cancel a running cell by real id (omit for execution). Completed effects remain.' })),
     code: Type.Optional(Type.String({
-        description: 'Python code to run. Required unless resume=true. The value of the last top-level expression is returned.',
+        description: 'Python code to run. Omit for output/wait/cancel/resume/abandon-only requests. The last top-level expression is returned.',
     })),
     reset: Type.Optional(Type.Boolean({
         description: 'Discard all session state and reload saved tools before running.',
@@ -65,6 +136,7 @@ export function createPythonExtension(options = {}) {
         let pendingCellId;
         let sessionEpoch = 0;
         const importableModules = await probeImportableModules();
+        const defaultImports = options.typeCheck === true ? [] : DEFAULT_IMPORTS.filter((name) => importableModules.includes(name));
         // Bind only the current workspace for each operation, including restored frames.
         let makeMount;
         if (options.mountWorkspace ?? true) {
@@ -104,7 +176,7 @@ export function createPythonExtension(options = {}) {
             // and monty rejects a mount attached to two runs at once.
             const validate = async (code) => {
                 const probeMount = makeMount?.();
-                const probe = await freshSession({ quiet: true, mount: probeMount });
+                const probe = await freshSession({ quiet: true, mount: probeMount, portable: true });
                 const result = await probe.run(code, { mount: probeMount });
                 return result.status === 'ok' ? null : ((result.error ?? 'unknown error').split('\n')[0] ?? null);
             };
@@ -113,7 +185,17 @@ export function createPythonExtension(options = {}) {
             }
         }
         const savedSummary = store ? await store.renderSummary() : '';
-        const sessionOptions = { tools: registry, limits: options.limits, typeCheck: options.typeCheck };
+        const prelude = defaultImports.length ? 'import ' + defaultImports.join(', ') +
+            (defaultImports.includes('pathlib') ? '\nfrom pathlib import Path' : '') +
+            (defaultImports.includes('re') && defaultImports.includes('pathlib') ? '\n' + COMPATIBILITY_PRELUDE : '') : undefined;
+        const sessionOptions = {
+            prelude,
+            tools: registry, limits: options.limits, typeCheck: options.typeCheck ?? false,
+            previousRunner: {
+                tools: new ToolRegistry(registry.list().filter((tool) => tool.name !== 'bash_result')),
+                limits: options.limits, typeCheck: options.typeCheck ?? true,
+            },
+        };
         // null until first use: a fresh session loads saved tools as a prelude,
         // which is async, so creation happens lazily in execute().
         let session = null;
@@ -128,7 +210,11 @@ export function createPythonExtension(options = {}) {
             return restoredState?.decoded === serialized ? restoredState.encoded : encodeSessionState(serialized);
         }
         async function freshSession(opts = {}) {
-            const fresh = new Session(sessionOptions);
+            // Saved tools must stay portable, including explicit imports and no reliance
+            // on interactive defaults. Validate with the original strict gate.
+            const fresh = new Session(opts.portable
+                ? { ...sessionOptions, typeCheck: true, prelude: undefined }
+                : sessionOptions);
             if (!store)
                 return fresh;
             const saved = await store.list();
@@ -253,7 +339,20 @@ export function createPythonExtension(options = {}) {
                 'functions. Variables and functions persist across calls in this session.',
                 'Prefer this tool when you need to chain tool calls, loop, filter large',
                 'results, or compute — keep large values in variables and print only the needed findings.',
-                'Output previews keep the beginning and end. Read omitted output with output=<id> and byte offsets.',
+                'Output previews keep the beginning and end. Read omitted output with output=<id> and byte offsets. Pass only code (and optionally reset/abandon) for execution. For output, wait or cancel, pass the corresponding real ID and no code.',
+                'On a failed cell, Python variables revert to the previous successful cell. Host calls that already ran are not undone. Inspect their effects before retrying.',
+                ...(defaultImports.length ? [
+                    'Fresh/reset sessions automatically import ' + defaultImports.join(', ') +
+                        (defaultImports.includes('pathlib') ? ' and Path from pathlib' : '') + '; do not repeat these imports.',
+                    'Existing pre-upgrade checkpoints retain their original Python environment; reset only if its state can be discarded. On old checked sessions, import and use modules in the same cell, and use fresh variable names or annotations.',
+                    ...(defaultImports.includes('re') && defaultImports.includes('pathlib') ? [
+                        'Fresh/reset Python compatibility helpers (not available in older checkpoints): re_subn(pattern, repl, text, count=0, flags=0) -> (str, int); re_sub(...) -> str (supports callable replacements). Use these instead of unsupported re.subn() or callable re.sub().',
+                        'path_glob(root, pattern) returns sorted Path objects from the mounted filesystem; supports *, ?, ** (no bracket classes). Use instead of unsupported Path.glob()/rglob().',
+                    ] : []),
+                ] : []),
+                ...(visibleRegistry.has('bash_result') ? [
+                    'Use bash_result(command, timeout=...) when a nonzero exit is expected or you need the exact exit code, e.g. grep or tests. Inspect exit_code before treating output as success; None means no known exit code. If task_id is present, collect the detached task with the available background tools. Use bash() if nonzero exit should raise. Both call the same registered bash tool once. For an old checkpoint without bash_result, use bash and catch RuntimeError or reset if safe.',
+                ] : []),
                 'New user input may return a running cell id. Use wait=<id> to collect it without rerunning.',
                 'After a script pauses for that input, use resume=true to continue or abandon=true to discard its remaining steps.',
                 '',
@@ -295,7 +394,7 @@ export function createPythonExtension(options = {}) {
         const loadoutHooks = bridge ? {
             prepareLoadout(loadout) {
                 const callable = new Set(loadout.callable.map((tool) => tool.name));
-                const visible = new ToolRegistry(registry.list().filter((tool) => !bridgeNames.has(tool.name) || callable.has(tool.name)));
+                const visible = new ToolRegistry(registry.list().filter((tool) => !bridgeNames.has(tool.name) || callable.has(tool.name === 'bash_result' ? 'bash' : tool.name)));
                 return bridgeExecution.run({ tools: loadout.callable }, () => ({
                     descriptions: { [toolName]: describe(visible, true) },
                 }));
@@ -322,7 +421,7 @@ export function createPythonExtension(options = {}) {
                     : []),
                 ...(store
                     ? [
-                        `To create a reusable saved tool, call save_tool(name, code, description) inside ${toolName} — it validates the code. Do not write files into .pi/code-tools directly.`,
+                        `To create a reusable saved tool, include its own imports (even preloaded modules) and call save_tool(name, code, description) inside ${toolName} — it validates the code. Do not write files into .pi/code-tools directly.`,
                     ]
                     : []),
             ],
@@ -363,6 +462,19 @@ export function createPythonExtension(options = {}) {
                 });
                 if (params.resume && params.abandon)
                     return invalid('(choose either resume=true or abandon=true, not both)');
+                // Some providers fill optional fields with inert placeholders. Ignore those only
+                // when there is an actual execution request. Never reinterpret a real control ID.
+                if (typeof params.code === 'string' && params.code.trim()) {
+                    params = { ...params };
+                    for (const key of ['output', 'wait', 'cancel']) {
+                        if (['', '0', 'false'].includes(params[key] ?? '') || params[key] == null)
+                            delete params[key];
+                    }
+                    if (params.output === undefined && params.wait === undefined && params.cancel === undefined) {
+                        delete params.offset;
+                        delete params.limit;
+                    }
+                }
                 const controlModes = [params.output, params.wait, params.cancel].filter((value) => value !== undefined);
                 if (controlModes.length > 1 || (controlModes.length > 0 &&
                     (params.code !== undefined || params.reset || params.resume || params.abandon))) {
@@ -578,6 +690,12 @@ export function createPythonExtension(options = {}) {
                     else {
                         separate();
                         capture.append(result.error);
+                        if (makeMount && result.error && /PermissionError: (?:Permission denied:|\[Errno 30\] Read-only file system:)/i.test(result.error)) {
+                            capture.append('\nThe Python filesystem is read-only and mounted at /workspace. For a host path outside that mount, use read() if listed, or the appropriate available Pi tool. For derived edits use listed edit()/write() helpers; for authored edits use regular edit/write.');
+                        }
+                        if (result.calls.length > 0) {
+                            capture.append('\nPython state was rolled back; completed host tool effects were not undone. Inspect them before retrying.');
+                        }
                     }
                     const output = capture.finish(toolName);
                     execution.observation = output.text;

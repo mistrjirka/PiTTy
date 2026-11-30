@@ -16,9 +16,11 @@ export class CodeRunner {
     registry;
     limits;
     typeCheck;
+    prelude;
     constructor(options = {}) {
         this.limits = options.limits ?? {};
         this.typeCheck = options.typeCheck ?? true;
+        this.prelude = options.prelude;
         this.registry = options.tools instanceof ToolRegistry
             ? options.tools
             : new ToolRegistry(options.tools);
@@ -164,6 +166,11 @@ export class CodeRunner {
                             restoring = true;
                             await session.loadSession(initial.bytes);
                             restoring = false;
+                        }
+                        else if (this.prelude) {
+                            // No independent checkpoint: a failed first cell must leave an empty
+                            // session and must not pin the initial callable-tool contract.
+                            await session.feedRun(this.prelude, { printCallback: () => { } });
                         }
                         // Declarations only. They teach the persistent checker about newly
                         // injected inputs without rewriting or executing the user's source.

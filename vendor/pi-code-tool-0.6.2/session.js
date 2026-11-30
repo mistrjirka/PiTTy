@@ -15,6 +15,7 @@ const stateFailure = (error, aborted = false) => ({
  */
 export class Session {
     runner;
+    previousRunner;
     maxCheckpointBytes;
     checkpoint = null;
     contract = null;
@@ -24,6 +25,7 @@ export class Session {
     busy = false;
     constructor(options = {}) {
         this.runner = new CodeRunner(options);
+        this.previousRunner = options.previousRunner ? new CodeRunner(options.previousRunner) : undefined;
         this.maxCheckpointBytes = options.maxCheckpointBytes ?? DEFAULT_MAX_CHECKPOINT_BYTES;
         if (!Number.isSafeInteger(this.maxCheckpointBytes) || this.maxCheckpointBytes < 1) {
             throw new Error('maxCheckpointBytes must be a positive safe integer');
@@ -106,7 +108,14 @@ export class Session {
                             'or use reset=true to discard this Python state explicitly.', options.signal?.aborted);
                 }
             }
-            const contract = this.runner.contract(options);
+            let runner = this.runner;
+            let contract = runner.contract(options);
+            // Native dumps restore their own checker state. Never change that state or replay code.
+            if (this.contract !== null && contract !== this.contract &&
+                this.previousRunner?.contract(options) === this.contract) {
+                runner = this.previousRunner;
+                contract = this.contract;
+            }
             if (this.contract !== null && contract !== this.contract) {
                 return stateFailure('cannot safely restore this Python session after helper types, execution limits, ' +
                     'or type-check settings changed. Saved state was preserved and no code ran. ' +
@@ -118,8 +127,11 @@ export class Session {
                 kind: resuming ? 'suspended' : 'idle',
                 bytes: Buffer.from(serialized, 'base64'),
             } : undefined;
-            const outcome = await this.runner.runCheckpoint(code, options, initial, this.maxCheckpointBytes);
+            const outcome = await runner.runCheckpoint(code, options, initial, this.maxCheckpointBytes);
             const result = outcome.result;
+            if (runner === this.previousRunner && result.status === 'error' && result.errorKind === 'typing') {
+                result.error += '\nThis saved session uses the previous strict checker. Import in the same cell or use new variable names; reset=true discards its Python state and enables the new runtime.';
+            }
             if (result.status === 'ok') {
                 if (outcome.checkpoint?.kind !== 'idle')
                     throw new Error('Missing completed interpreter checkpoint');

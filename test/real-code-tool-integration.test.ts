@@ -194,6 +194,18 @@ async function fixture(options: {
   };
 }
 
+codeTest("managed Python defaults and structured nonzero shell exit work through real RPC", async () => {
+  const f = await fixture({ managedDefault: true, scripted: true });
+  try {
+    const first = await f.runCode({ code: 'p = "first"; assert json.loads("42") == 42' });
+    expect(first.details?.status).toBe("ok");
+    const result = await f.runCode({ code: 'p = "second"; r = bash_result("printf probe; exit 7"); [p, r["output"], r["exit_code"], re_subn("a", "x", "banana", 1)]' });
+    expect(result.details?.status).toBe("ok");
+    expect(messageText(result)).toContain('["second","probe",7,["bxnana",1]]');
+    await f.settled();
+  } finally { await f.cleanup(); }
+});
+
 codeTest("managed code default executes bash without any RPC UI response", async () => {
   const f = await fixture({ managedDefault: true, code: 'print(bash("printf noninteractive-ok"))' });
   try {
