@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.25
+
+- Render Mermaid diagrams in active theme colors.
+- Increase the diagram viewport to 80% of terminal height, capped at 60 rows, and resize it without losing scroll position.
+- Keep completed Markdown diagrams stable across message and widget refreshes.
+- Refresh the updated DoppelClaude provider with exact registered tool labels.
+
 ## 1.2.24
 
 - Render wide and tall Mermaid diagrams in scrollable terminal viewports rather than falling back to source code. Scroll horizontally when needed and vertically for long diagrams.

@@ -95,6 +95,15 @@ export function MessageView(props: {
 	const renderMermaid = createMermaidBlockRenderer(() => finalAnswer);
 	const thinkingLinks = createMarkdownLinkProps(() => thinkingMarkdown);
 	const answerLinks = createMarkdownLinkProps(() => finalAnswer);
+	// OpenTUI restyles custom Markdown blocks on tableOptions assignment.
+	// Keep these options stable across message metadata refreshes.
+	const thinkingTableOptions = {
+		style: "columns" as const, wrapMode: "word" as const, selectable: true,
+	};
+	const answerTableOptions = createMemo(() => ({
+		style: "grid" as const, widthMode: "content" as const, cellPaddingX: 1,
+		wrapMode: "word" as const, selectable: true, borderColor: colors.borderStrong,
+	}));
 
 	createEffect(() => {
 		getThemeRevision();
@@ -125,16 +134,21 @@ export function MessageView(props: {
 		if (value.kind !== "assistant") return;
 		const streaming = value.status === "streaming";
 		const expanded = thinkingIsExpanded();
-		if (thinkingMarkdown) {
-			if (expanded && !streaming) {
+		// Metadata refreshes and unrelated UI changes must not restart the
+		// Markdown parser for identical text. Re-entering streaming mode
+		// rebuilds completed custom blocks and loses their scroll position.
+		if (thinkingMarkdown && expanded && !streaming) {
+			const text = thinking();
+			if (thinkingMarkdown.content !== text) {
 				if (!thinkingMarkdown.streaming) thinkingMarkdown.streaming = true;
-				thinkingMarkdown.content = thinking();
+				thinkingMarkdown.content = text;
 			}
 		}
-		if (finalAnswer) {
-			if (!streaming) {
+		if (finalAnswer && !streaming) {
+			const text = answer() || "▍";
+			if (finalAnswer.content !== text) {
 				if (!finalAnswer.streaming) finalAnswer.streaming = true;
-				finalAnswer.content = answer() || "▍";
+				finalAnswer.content = text;
 			}
 		}
 	});
@@ -265,11 +279,7 @@ export function MessageView(props: {
 							conceal
 							streaming
 							renderAfter={finalizeMarkdownAfterRender}
-							tableOptions={{
-								style: "columns",
-								wrapMode: "word",
-								selectable: true,
-							}}
+							tableOptions={thinkingTableOptions}
 						/>
 					</box>
 					<box
@@ -303,14 +313,7 @@ export function MessageView(props: {
 							streaming
 							renderBlock={renderMermaid}
 							renderAfter={finalizeMarkdownAfterRender}
-							tableOptions={{
-								style: "grid",
-								widthMode: "content",
-								cellPaddingX: 1,
-								wrapMode: "word",
-								selectable: true,
-								borderColor: colors.borderStrong,
-							}}
+							tableOptions={answerTableOptions()}
 						/>
 					</box>
 					<Show when={assistantError()}>

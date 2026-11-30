@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import { ScrollBoxRenderable } from "@opentui/core";
+import { RGBA, ScrollBoxRenderable } from "@opentui/core";
+import { createSignal } from "solid-js";
 import { MessageView } from "../src/ui/message.tsx";
+import { colors } from "../src/ui/theme.ts";
 import { renderMermaidInTerminal } from "../src/ui/mermaid-renderer.ts";
 import { mount } from "./render-helpers/mount.tsx";
 import { useRenderTestEnv } from "./render-helpers/test-env.ts";
@@ -130,6 +132,72 @@ test("tall Mermaid diagrams scroll vertically instead of falling back to source"
 		scroll.scrollTo({ x: 0, y: Infinity });
 		await setup.flush();
 		expect(setup.captureCharFrame()).toContain("Node 33");
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("completed Mermaid scroll survives periodic message refresh", async () => {
+	const diagram = "sequenceDiagram\nparticipant A\nparticipant B\n" +
+		Array.from({ length: 34 }, (_, i) => "A->>B: Node " + i).join("\n");
+	const [item, setItem] = createSignal(assistant("```mermaid\n" + diagram + "\n```"));
+	const setup = await mount(() => <MessageView item={item} showThinking toolExpanded={false} />, 80, 45);
+	try {
+		const findScroll = () => setup.renderer.root.findDescendantById(
+			"mermaid-test-answer-markdown-mermaid-0-scroll",
+		) as ScrollBoxRenderable;
+		const scroll = findScroll();
+		scroll.scrollTo({ x: 0, y: 35 });
+		await setup.flush();
+		expect(scroll.scrollTop).toBe(35);
+		for (let i = 0; i < 3; i++) {
+			setItem((previous) => ({ ...previous }));
+			await setup.flush();
+			await setup.flush();
+			expect(findScroll()).toBe(scroll);
+			expect(findScroll().scrollTop).toBe(35);
+		}
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("Mermaid roles use the active theme colors", async () => {
+	const text = "```mermaid\ngraph LR\nA[Start] --> B[Done]\n```";
+	const setup = await mount(() => <MessageView item={assistant(text)} showThinking toolExpanded={false} />, 80, 34);
+	try {
+		const spans = setup.captureSpans().lines.flatMap((line) => line.spans);
+		const checkColor = (glyph: string, color: string) => {
+			const span = spans.find((part) => part.text.includes(glyph));
+			expect(span?.fg.toInts().slice(0, 3)).toEqual(RGBA.fromHex(color).toInts().slice(0, 3));
+		};
+		checkColor("Start", colors.textBright);
+		checkColor("┌", colors.cyan);
+		checkColor("►", colors.accent);
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("Mermaid uses more vertical space on tall terminals and resizes in place", async () => {
+	const diagram = "sequenceDiagram\nparticipant A\nparticipant B\n" +
+		Array.from({ length: 34 }, (_, i) => "A->>B: Node " + i).join("\n");
+	const setup = await mount(() => <MessageView item={assistant(
+		"```mermaid\n" + diagram + "\n```",
+	)} showThinking toolExpanded={false} />, 80, 80);
+	try {
+		const scroll = setup.renderer.root.findDescendantById(
+			"mermaid-test-answer-markdown-mermaid-0-scroll",
+		) as ScrollBoxRenderable;
+		expect(scroll.viewport.height).toBeGreaterThan(50);
+		scroll.scrollTo({ x: 0, y: 20 });
+		await setup.flush();
+		setup.resize(80, 45);
+		await setup.flush();
+		expect(setup.renderer.root.findDescendantById(scroll.id)).toBe(scroll);
+		expect(scroll.viewport.height).toBeGreaterThan(30);
+		expect(scroll.viewport.height).toBeLessThan(45);
+		expect(scroll.scrollTop).toBe(20);
 	} finally {
 		setup.renderer.destroy();
 	}

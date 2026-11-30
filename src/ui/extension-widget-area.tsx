@@ -30,6 +30,7 @@ function WidgetText(props: { widget: ExtensionTextWidget; id: string }) {
 function WidgetMarkdown(props: { widget: ExtensionTextWidget; id: string }) {
 	let markdown: MarkdownRenderable | undefined;
 	const renderMermaid = createMermaidBlockRenderer(() => markdown);
+	const tableOptions = { style: "columns" as const, wrapMode: "word" as const, selectable: true };
 	const links = createMarkdownLinkProps(() => markdown);
 	createEffect(() => {
 		getThemeRevision();
@@ -37,7 +38,7 @@ function WidgetMarkdown(props: { widget: ExtensionTextWidget; id: string }) {
 	});
 	createEffect(() => {
 		const content = props.widget.lines.join("\n");
-		if (markdown) {
+		if (markdown && markdown.content !== content) {
 			if (!markdown.streaming) markdown.streaming = true;
 			markdown.content = content;
 		}
@@ -52,7 +53,7 @@ function WidgetMarkdown(props: { widget: ExtensionTextWidget; id: string }) {
 		syntaxStyle={getMarkdownStyle()} fg={colors.text} conceal streaming
 		renderBlock={renderMermaid}
 		minHeight={1} flexShrink={0} renderAfter={finalize}
-		tableOptions={{ style: "columns", wrapMode: "word", selectable: true }} />;
+		tableOptions={tableOptions} />;
 }
 
 /** BTW answers are Markdown. Other extension widgets retain their ANSI text styling. */

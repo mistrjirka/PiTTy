@@ -4,6 +4,7 @@ import {
 	type MarkdownCodeBlock, type MarkdownOptions, type MarkdownRenderable,
 } from "@opentui/core";
 import { renderMermaidASCII } from "beautiful-mermaid";
+import { extensionWidgetText } from "./extension-widget-text.ts";
 import { cleanTerminalText } from "./message-format.tsx";
 import { colors } from "./theme.ts";
 
@@ -14,27 +15,41 @@ const MAX_SOURCE_LINES = 100;
 const MAX_DIAGRAM_LENGTH = 100_000;
 const MAX_DIAGRAM_ROWS = 1_000;
 const MAX_DIAGRAM_COLUMNS = 2_000;
-const MAX_VIEWPORT_ROWS = 30;
+const MAX_VIEWPORT_ROWS = 60;
 
-export function renderMermaidInTerminal(source: string): string | undefined {
+function viewportRows(terminalHeight: number): number {
+	return Math.max(1, Math.min(MAX_VIEWPORT_ROWS, Math.floor(terminalHeight * 0.8)));
+}
+
+function renderDiagram(source: string, colorMode: "none" | "truecolor"): { plain: string; styled: ReturnType<typeof extensionWidgetText> } | undefined {
 	if (!source.trim() || source.length > MAX_SOURCE_LENGTH ||
 		source.split("\n").length > MAX_SOURCE_LINES) return undefined;
 	try {
-		// The library has no browser or subprocess dependency. Disable ANSI
-		// so source labels cannot inject escape sequences into the terminal.
-		const output = cleanTerminalText(renderMermaidASCII(
-			cleanTerminalText(source),
-			{ colorMode: "none", paddingX: 2, paddingY: 1, boxBorderPadding: 1 },
-		)).replace(/[ \t]+$/gm, "").trimEnd();
-		const lines = output.split("\n");
-		if (!output.trim() || output.length > MAX_DIAGRAM_LENGTH ||
+		// Generate only local styling. Strip control codes from model-supplied source,
+		// then decode renderer-generated ANSI into inert OpenTUI text chunks.
+		const output = renderMermaidASCII(
+			cleanTerminalText(source).replace(/[\x80-\x9f]/g, ""),
+			{ colorMode, paddingX: 2, paddingY: 1, boxBorderPadding: 1,
+				theme: { fg: colors.textBright, border: colors.cyan, line: colors.muted,
+					arrow: colors.accent, corner: colors.muted, junction: colors.cyan,
+					accent: colors.accent, bg: colors.background },
+			},
+		).replace(/[ \t]+$/gm, "").trimEnd();
+		const styled = extensionWidgetText(output);
+		const plain = styled.chunks.map((chunk) => chunk.text).join("");
+		const lines = plain.split("\n");
+		if (!plain.trim() || plain.length > MAX_DIAGRAM_LENGTH ||
 			lines.length > MAX_DIAGRAM_ROWS ||
 			lines.some((line) => Bun.stringWidth(line) > MAX_DIAGRAM_COLUMNS)) return undefined;
-		return output;
+		return { plain, styled };
 	} catch {
 		// Show original Mermaid code for malformed or unsupported diagrams.
 		return undefined;
 	}
+}
+
+export function renderMermaidInTerminal(source: string): string | undefined {
+	return renderDiagram(source, "none")?.plain;
 }
 
 /** Detect fenced Mermaid in a tool result without parsing unrelated tool logs as Markdown. */
@@ -52,7 +67,7 @@ export function createMermaidBlockRenderer(
 			if (!block.closed) return undefined;
 			const markdown = parent();
 			if (!markdown) return undefined;
-			const rendered = renderMermaidInTerminal(block.text);
+			const rendered = renderDiagram(block.text, "truecolor");
 			if (!rendered) return undefined;
 			const ctx = markdown.ctx;
 			const panel = new BoxRenderable(ctx, {
@@ -60,21 +75,29 @@ export function createMermaidBlockRenderer(
 				width: "100%", flexDirection: "column", flexShrink: 0,
 				paddingLeft: 1, marginTop: 1, marginBottom: 1,
 			});
-			const lines = rendered.split("\n");
+			const lines = rendered.plain.split("\n");
 			const rows = lines.length;
 			const columns = Math.max(...lines.map((line) => Bun.stringWidth(line)));
 			const viewport = new ScrollBoxRenderable(ctx, {
 				id: `${panel.id}-scroll`, width: "100%",
-				height: Math.min(rows, MAX_VIEWPORT_ROWS) + 1, flexShrink: 0,
-				scrollX: true, scrollY: rows > MAX_VIEWPORT_ROWS,
+				height: Math.min(rows, viewportRows(ctx.height)) + 1, flexShrink: 0,
+				scrollX: true, scrollY: rows > viewportRows(ctx.height),
 				focusable: false, viewportCulling: true,
 				horizontalScrollbarOptions: { showArrows: true },
 				verticalScrollbarOptions: { showArrows: false },
 			});
 			const diagram = new TextRenderable(ctx, {
-				id: `${panel.id}-diagram`, content: rendered, width: columns, height: rows,
+				id: `${panel.id}-diagram`, content: rendered.styled, width: columns, height: rows,
 				fg: colors.text, wrapMode: "none", selectable: true, flexShrink: 0,
 			});
+			// Resize in place instead of recreating the diagram and losing its scroll.
+			const resize = (_width: number, height: number) => {
+				const limit = viewportRows(height);
+				viewport.height = Math.min(rows, limit) + 1;
+				viewport.scrollY = rows > limit;
+			};
+			ctx.on("resize", resize);
+			viewport.once("destroyed", () => ctx.off("resize", resize));
 			viewport.add(diagram);
 			const source = new TextRenderable(ctx, {
 				id: `${panel.id}-source`, content: cleanTerminalText(block.text),

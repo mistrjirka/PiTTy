@@ -8,6 +8,7 @@ import { colors, getMarkdownStyle, getThemeRevision } from "./theme.ts";
 export function ToolOutputMarkdown(props: { id: string; content: string }) {
 	let markdown: MarkdownRenderable | undefined;
 	const renderMermaid = createMermaidBlockRenderer(() => markdown);
+	const tableOptions = { style: "columns" as const, wrapMode: "word" as const, selectable: true };
 	const links = createMarkdownLinkProps(() => markdown);
 	createEffect(() => {
 		getThemeRevision();
@@ -15,7 +16,7 @@ export function ToolOutputMarkdown(props: { id: string; content: string }) {
 	});
 	createEffect(() => {
 		const value = props.content;
-		if (markdown) {
+		if (markdown && markdown.content !== value) {
 			if (!markdown.streaming) markdown.streaming = true;
 			markdown.content = value;
 		}
@@ -30,5 +31,5 @@ export function ToolOutputMarkdown(props: { id: string; content: string }) {
 		syntaxStyle={getMarkdownStyle()} fg={colors.text}
 		streaming conceal renderBlock={renderMermaid}
 		minHeight={1} flexShrink={0} renderAfter={finalize}
-		tableOptions={{ style: "columns", wrapMode: "word", selectable: true }} />;
+		tableOptions={tableOptions} />;
 }
