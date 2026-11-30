@@ -19,11 +19,47 @@ test("Mermaid rendering produces readable Unicode diagrams without ANSI", () => 
 	const diagram = renderMermaidInTerminal("graph LR\nA[Start] --> B[Done]");
 	expect(diagram).toContain("Start");
 	expect(diagram).toContain("Done");
-	expect(diagram).toContain("►");
+	expect(diagram).toContain("▶");
 	expect(diagram).not.toContain("\x1b");
 	expect(renderMermaidInTerminal("")).toBeUndefined();
 	expect(renderMermaidInTerminal("graph TD\n" + "A-->A\n".repeat(110))).toBeUndefined();
 	expect(renderMermaidInTerminal("graph TD\n" + "x".repeat(6100))).toBeUndefined();
+});
+
+test("Mermaid preserves outgoing edges from END inside subgraphs", () => {
+	const source = "flowchart TD\nsubgraph group\nA --> END[Turn ends]\nEND --> B\nend\nB --> C";
+	const diagram = renderMermaidInTerminal(source);
+	expect(diagram).toContain("Turn ends");
+	expect(diagram).toContain("B");
+	expect(diagram).toEqual(renderMermaidInTerminal(source.replaceAll("END", "TURN_END")));
+});
+
+test("Mermaid retains XY charts using the fallback renderer", () => {
+	expect(renderMermaidInTerminal('xychart-beta\n title "Revenue"\n x-axis [A, B]\n y-axis "Units" 0 --> 10\n bar [3, 8]')).toContain("Revenue");
+});
+
+test("Mermaid renders author-defined node colors", async () => {
+	const text = "```mermaid\ngraph LR\nA[Start]:::hot --> B[Done]\nclassDef hot fill:#dbeafe,stroke:#2563eb,color:#000\n```";
+	const setup = await mount(() => <MessageView item={assistant(text)} showThinking toolExpanded={false} />, 80, 34);
+	try {
+		const spans = setup.captureSpans().lines.flatMap((line) => line.spans);
+		const start = spans.find((part) => part.text.includes("Start"));
+		expect(start?.fg.toInts().slice(0, 3)).toEqual([0, 0, 0]);
+		expect(start?.bg.toInts().slice(0, 3)).toEqual([219, 234, 254]);
+	} finally {
+		setup.renderer.destroy();
+	}
+});
+
+test("Mermaid visibly reports partial parses", async () => {
+	const text = "```mermaid\ngraph TD\nA[Start --> B\n```";
+	const setup = await mount(() => <MessageView item={assistant(text)} showThinking toolExpanded={false} />, 80, 34);
+	try {
+		expect(setup.captureCharFrame()).toContain("Mermaid warning:");
+		expect(setup.captureCharFrame()).toContain("Start");
+	} finally {
+		setup.renderer.destroy();
+	}
 });
 
 test("an assistant Mermaid fence renders inline, with clickable original source", async () => {
@@ -87,7 +123,7 @@ test("bad or unsupported Mermaid syntax preserves the original Markdown fence", 
 });
 
 test("wide Mermaid diagrams have an interactive horizontal scrollbar", async () => {
-	const diagram = "graph LR\nA[Start " + "x".repeat(165) + "] --> B[End marker]";
+	const diagram = "graph LR\nA[Start] --> B[First step] --> C[Second step] --> D[Third step] --> E[Fourth step] --> F[Fifth step] --> G[End marker]";
 	expect(renderMermaidInTerminal(diagram)).toContain("End marker");
 	const setup = await mount(() => <MessageView item={assistant(
 		"```mermaid\n" + diagram + "\n```",
@@ -173,7 +209,7 @@ test("Mermaid roles use the active theme colors", async () => {
 		};
 		checkColor("Start", colors.textBright);
 		checkColor("┌", colors.cyan);
-		checkColor("►", colors.accent);
+		checkColor("▶", colors.accent);
 	} finally {
 		setup.renderer.destroy();
 	}

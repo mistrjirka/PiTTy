@@ -1,9 +1,10 @@
 /** Inline Mermaid diagrams for Markdown code fences. Runs locally, without a browser or shell. */
 import {
-	BoxRenderable, ScrollBoxRenderable, TextRenderable, createMarkdownCodeBlockRenderer,
-	type MarkdownCodeBlock, type MarkdownOptions, type MarkdownRenderable,
+	BoxRenderable, RGBA, ScrollBoxRenderable, StyledText, TextAttributes, TextRenderable, createMarkdownCodeBlockRenderer,
+	type MarkdownCodeBlock, type MarkdownOptions, type MarkdownRenderable, type TextChunk,
 } from "@opentui/core";
 import { renderMermaidASCII } from "beautiful-mermaid";
+import { contrastOn, diagramKind, render, resolveClassStyle, type MermaidArt, type Role } from "lovely-mermaid";
 import { extensionWidgetText } from "./extension-widget-text.ts";
 import { cleanTerminalText } from "./message-format.tsx";
 import { colors } from "./theme.ts";
@@ -21,27 +22,55 @@ function viewportRows(terminalHeight: number): number {
 	return Math.max(1, Math.min(MAX_VIEWPORT_ROWS, Math.floor(terminalHeight * 0.8)));
 }
 
-function renderDiagram(source: string, colorMode: "none" | "truecolor"): { plain: string; styled: ReturnType<typeof extensionWidgetText> } | undefined {
+function styleArt(art: MermaidArt, colorMode: "none" | "truecolor"): StyledText {
+	const chunks: TextChunk[] = [];
+	const roleColors: Partial<Record<Role, string>> = {
+		border: colors.cyan, text: colors.textBright, edge: colors.accent,
+		edgeLabel: colors.muted, title: colors.textBright,
+	};
+	for (const [index, row] of art.styled.entries()) {
+		if (index > 0) chunks.push({ __isChunk: true, text: "\n", attributes: 0 });
+		for (const span of row) {
+			const style = colorMode === "truecolor" ? resolveClassStyle(span.classes, art.classDefs) : null;
+			const fg = colorMode === "truecolor"
+				? (span.role === "border" ? style?.stroke ?? style?.color : style?.color)
+					?? (style?.fill ? contrastOn(style.fill) : roleColors[span.role])
+				: undefined;
+			// Consume semantic spans directly; model-supplied links and terminal controls
+			// never become escape sequences or executable callbacks.
+			const text = cleanTerminalText(span.text).replace(/[\x80-\x9f]/g, "");
+			if (text) chunks.push({
+				__isChunk: true, text, attributes: style?.bold ? TextAttributes.BOLD : 0,
+				...(fg ? { fg: RGBA.fromHex(fg) } : {}),
+				...(style?.fill ? { bg: RGBA.fromHex(style.fill) } : {}),
+			});
+		}
+	}
+	return new StyledText(chunks);
+}
+
+function renderDiagram(source: string, colorMode: "none" | "truecolor"): { plain: string; styled: StyledText; warnings: string[] } | undefined {
 	if (!source.trim() || source.length > MAX_SOURCE_LENGTH ||
 		source.split("\n").length > MAX_SOURCE_LINES) return undefined;
 	try {
-		// Generate only local styling. Strip control codes from model-supplied source,
-		// then decode renderer-generated ANSI into inert OpenTUI text chunks.
-		const output = renderMermaidASCII(
-			cleanTerminalText(source).replace(/[\x80-\x9f]/g, ""),
+		const safeSource = cleanTerminalText(source).replace(/[\x80-\x9f]/g, "");
+		const art = render(safeSource);
+		// Retain the old renderer for diagram types Lovely Mermaid does not support (e.g. XY charts).
+		if (!art && diagramKind(safeSource)) return undefined;
+		const styled = art ? styleArt(art, colorMode) : extensionWidgetText(renderMermaidASCII(
+			safeSource,
 			{ colorMode, paddingX: 2, paddingY: 1, boxBorderPadding: 1,
 				theme: { fg: colors.textBright, border: colors.cyan, line: colors.muted,
 					arrow: colors.accent, corner: colors.muted, junction: colors.cyan,
 					accent: colors.accent, bg: colors.background },
 			},
-		).replace(/[ \t]+$/gm, "").trimEnd();
-		const styled = extensionWidgetText(output);
+		).replace(/[ \t]+$/gm, "").trimEnd());
 		const plain = styled.chunks.map((chunk) => chunk.text).join("");
 		const lines = plain.split("\n");
 		if (!plain.trim() || plain.length > MAX_DIAGRAM_LENGTH ||
 			lines.length > MAX_DIAGRAM_ROWS ||
 			lines.some((line) => Bun.stringWidth(line) > MAX_DIAGRAM_COLUMNS)) return undefined;
-		return { plain, styled };
+		return { plain, styled, warnings: art?.warnings ?? [] };
 	} catch {
 		// Show original Mermaid code for malformed or unsupported diagrams.
 		return undefined;
@@ -118,6 +147,11 @@ export function createMermaidBlockRenderer(
 				},
 			});
 			panel.add(label);
+			if (rendered.warnings.length) panel.add(new TextRenderable(ctx, {
+				id: `${panel.id}-warnings`,
+				content: "Mermaid warning: " + cleanTerminalText(rendered.warnings.join(" · ")).slice(0, 500),
+				fg: colors.yellow, wrapMode: "word", flexShrink: 0,
+			}));
 			panel.add(viewport);
 			panel.add(source);
 			return panel;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.26
+
+- Use the pinned PiTTy-maintained Lovely Mermaid fork for terminal diagrams, including the uppercase END parser fix, author-defined colors and visible parse warnings. Preserve the existing scroll and source controls, with Beautiful Mermaid as a fallback for unsupported diagram types.
+
 ## 1.2.25
 
 - Render Mermaid diagrams in active theme colors.
