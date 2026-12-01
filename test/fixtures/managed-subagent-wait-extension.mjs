@@ -30,6 +30,7 @@ async function waitForRelease(signal) {
 export default function (pi) {
   let parentStage = 0;
   let childStage = 0;
+  let waitingRequestSignal;
   if (child) {
     append("child-launches.jsonl", { pid: process.pid, agentId: childId });
     process.once("exit", () => writeFileSync(path.join(directory, "child-exited"), String(process.pid)));
@@ -82,6 +83,9 @@ export default function (pi) {
           agent_id: request.agentId, timeout_seconds: 30,
         } };
       }
+      // A stateful provider can retain its previous request signal while the
+      // agent executes a tool. Steering must not cancel that completed request.
+      if (!child && call?.name === "agent_wait") waitingRequestSignal = options?.signal;
       if (call) {
         message.content = [call];
         message.stopReason = "toolUse";
@@ -99,6 +103,7 @@ export default function (pi) {
               writeFileSync(path.join(directory, "child-correction-answered"), String(process.pid));
             }
           }
+          if (!child && !call) waitingRequestSignal?.throwIfAborted();
           options?.signal?.throwIfAborted();
           stream.push({ type: "done", reason: message.stopReason, message });
         } catch (error) {

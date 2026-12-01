@@ -182,6 +182,7 @@ integrationTest("accepted input releases a real agent_wait while its original ch
     });
     expect(text({ content: waitResult.result?.content ?? [] })).toContain("new user input arrived");
     expect((await f.messages()).filter((message) => message.role === "user" && text(message) === userText)).toHaveLength(1);
+    expect((await f.messages()).filter((message) => message.role === "assistant" && text(message) === "Parent received the input")).toHaveLength(1);
     const contexts = await records<Message[]>(path.join(f.directory, "parent-contexts.jsonl"));
     const received = contexts.find((messages) => messages.some((message) => message.role === "user" && text(message) === userText));
     expect(received).toBeDefined();

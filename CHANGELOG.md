@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.29
+
+- Fix steering during a running tool or subagent wait so an earlier provider request cannot cancel the next response.
+- Refresh the maintained DoppelClaude provider with corrected tool-continuation cancellation and Claude Agent SDK 0.3.333.
+- Add an end-to-end regression check that the parent answers the new message while the original subagent keeps running.
+
 ## 1.2.28
 
 - Paste local clipboard screenshots and images into the main prompt with Ctrl+V, including multiple attachments and queued messages.

@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.7.0",
     "originalSessionManagerSha256": "bd7a15cc87b3e0ee99c9093fcd4b66694eb6fb6a0db9a809fe03d4fa80242e1f",
-    "forkCommit": "8b52b63ea2bdf0a4079ca0fe5ad74b27d45e8496",
+    "forkCommit": "cef6db1bca206e4081f673bc4174ce04229da950",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -252,7 +252,7 @@
     "vendor/pi-1.7.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
     "vendor/pi-1.7.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
     "vendor/pi-1.7.0/agent.js": "7907d9003ac8ba0887d69a30d6a7111e1ddcfcfdc7a0707e134a29601142af61",
-    "vendor/pi-1.7.0/agent-loop.js": "641b3d90c303dc1db5267985be6643dd58451b4dd3ba3598acf4ca03676557f9",
+    "vendor/pi-1.7.0/agent-loop.js": "07e5e605c7e60377871fb0dda3f9b544ade053fe7dfd885b0476da6acc0789f1",
     "vendor/pi-1.7.0/agent-session-runtime.js": "b2005952a6c49638f7f9d7616a13cd5a97feab84a9657dbb5d6d0c64be7d20d9",
     "vendor/pi-1.7.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
     "vendor/pi-1.7.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",

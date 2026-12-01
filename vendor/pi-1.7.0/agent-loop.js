@@ -276,7 +276,13 @@ function withToolChanges(message, { toolsAdded, toolsRemoved }) {
  */
 async function streamAssistantResponse(context, config, signal, emit, streamFunction) {
     const steeringSignal = config.getUserSteeringSignal?.();
-    const requestSignal = steeringSignal && signal ? AbortSignal.any([steeringSignal, signal]) : (steeringSignal ?? signal);
+    // Scope steering cancellation to this response. A stateful provider can keep
+    // its request alive while Pi runs a tool, after generation has finished.
+    // The run signal still propagates explicit cancellation during tool execution.
+    const requestSteering = steeringSignal ? new AbortController() : undefined;
+    const requestSignal = requestSteering && signal
+        ? AbortSignal.any([requestSteering.signal, signal])
+        : (requestSteering?.signal ?? signal);
     const steeringError = new Error("Response interrupted by user steering");
     let rejectSteering = (_error) => { };
     const steering = new Promise((_resolve, reject) => {
@@ -284,6 +290,7 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
     });
     let response;
     const onSteering = () => {
+        requestSteering?.abort(steeringSignal?.reason);
         response?.end();
         rejectSteering(steeringError);
     };
