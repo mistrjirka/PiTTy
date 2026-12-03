@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.30
+
+- Fix local Ctrl+V clipboard image and text pasting by passing only parameter-free MIME types to OpenTUI.
+- Add a regression test that exercises the real clipboard API without reading clipboard contents.
+
 ## 1.2.29
 
 - Fix steering during a running tool or subagent wait so an earlier provider request cannot cancel the next response.
