@@ -60,6 +60,7 @@ const modules = [
 	["packages/coding-agent/src/core/settings-defaults.ts", "dist/core/settings-defaults.js", "settings-defaults.js"],
 	["packages/coding-agent/src/core/settings-manager.ts", "dist/core/settings-manager.js", "settings-manager.js"],
 	["packages/coding-agent/src/core/settings-schema.ts", "dist/core/settings-schema.js", "settings-schema.js"],
+	["packages/coding-agent/src/modes/interactive/components/settings-selector.ts", "dist/modes/interactive/components/settings-selector.js", "settings-selector.js"],
 	["packages/coding-agent/src/modes/interactive/components/status-indicator.ts", "dist/modes/interactive/components/status-indicator.js", "status-indicator.js"],
 	["packages/coding-agent/src/core/sdk.ts", "dist/core/sdk.js", "sdk.js"],
 	["packages/coding-agent/src/core/extensions/types.ts", "dist/core/extensions/types.js", "extension-types.js"],

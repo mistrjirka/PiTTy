@@ -22,7 +22,7 @@ For local source builds with matching upstream packages, run `npm run install:fo
 
 ## Cache-preserving steering and code output
 
-New user steering is queued immediately. Pi lets the submitted model response finish, skips tool calls that have not started, and sends the steering message with the next request, including any tool results. This preserves the active provider cache. Running tool calls keep their results. Follow-ups and background notifications remain queued. Compaction finishes before queued input is processed.
+New user steering is queued immediately. All pending corrections are delivered in one batch, including input received during next-turn preparation. The former one-at-a-time steering setting is ignored. Pi lets the submitted model response finish, skips tool calls that have not started, and sends the steering message with the next request, including any tool results. This preserves the active provider cache. Running tool calls keep their results. Follow-ups and background notifications remain queued. Compaction finishes before queued input is processed.
 
 When a Python host call is running, the code tool yields a cell ID so Pi can respond. The current call keeps its result, and the script pauses before another host call. `code({"wait":"<cell-id>"})` collects that execution. A paused script continues with `code({"resume":true})`, without repeating completed calls. `cancel` explicitly cancels a live cell. After a process stops without recording completion, the tool reports an unknown outcome and requires checking the effects before abandoning or resetting it.
 

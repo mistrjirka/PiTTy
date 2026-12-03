@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.7.0",
     "originalSessionManagerSha256": "bd7a15cc87b3e0ee99c9093fcd4b66694eb6fb6a0db9a809fe03d4fa80242e1f",
-    "forkCommit": "1354f5386d3c60e288611e54d93178dfe6714969",
+    "forkCommit": "0d86a2cee0fec2dd6cb600d214f113273887bf3b",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -95,6 +95,11 @@
         "source": "vendor/pi-1.7.0/settings-schema.js",
         "target": "dist/core/settings-schema.js",
         "originalSha256": "3988ec00169b5fe2806260c998c4e54a4c3784dd01dbbea81baef47ed5ac4c74"
+      },
+      {
+        "source": "vendor/pi-1.7.0/settings-selector.js",
+        "target": "dist/modes/interactive/components/settings-selector.js",
+        "originalSha256": "27691bbfaeef1c1d77d54a367f364f717040ef1efbf033845c6fd9f283374a64"
       },
       {
         "source": "vendor/pi-1.7.0/status-indicator.js",
@@ -251,17 +256,17 @@
     "vendor/pi-1.7.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
     "vendor/pi-1.7.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
     "vendor/pi-1.7.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
-    "vendor/pi-1.7.0/agent.js": "b53358fb58fdcc9fa7df5ba0d2a61d0bdf753c5bbf214f632bddad6001ce62f0",
-    "vendor/pi-1.7.0/agent-loop.js": "e4378e1147accb5cb274746f19bb6065afcf080776aa4faef0bcda390da6518b",
+    "vendor/pi-1.7.0/agent.js": "ddda6c873020cc3302e798e76271e01d9b6c8048a03fbf642b344c33aec8a243",
+    "vendor/pi-1.7.0/agent-loop.js": "9680238aa3458d791e7ffad1174af41e5c89721764fdea3a5c6d5a54758bfaa6",
     "vendor/pi-1.7.0/agent-session-runtime.js": "b2005952a6c49638f7f9d7616a13cd5a97feab84a9657dbb5d6d0c64be7d20d9",
     "vendor/pi-1.7.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
     "vendor/pi-1.7.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",
     "vendor/pi-1.7.0/cache-compaction.js": "1bd61d03aa2cf5b420fc608fa58139af8333228243f0ef3af58183311dc78f26",
     "vendor/pi-1.7.0/cache-warmer.js": "0d9528b655cd5ee8114cb1b46714bd3a3e64d86b6118bc6991286693852519ef",
     "vendor/pi-1.7.0/provider-usage.js": "f74d8d8354acb053f4aa277de0527c8acf26ab99f45b5d53dab1629344bd3b96",
-    "vendor/pi-1.7.0/settings-defaults.js": "f4db1634dbd7b4f5a478bcbc2d5640ea3a0bad2da6d54e017a174458ea38dca1",
-    "vendor/pi-1.7.0/settings-manager.js": "03822f9312f984c74e830b89377cb565746148cead8c4cc426c7af35017439fc",
-    "vendor/pi-1.7.0/settings-schema.js": "8ec5ad373d82e342f3ceaac18afc0fc98c47a499df7767bb85219f951ea1cbce",
+    "vendor/pi-1.7.0/settings-defaults.js": "ba50d34c8fdb360d22eb168fa1b148e056bc1db79bb1119f180e5149aee227a8",
+    "vendor/pi-1.7.0/settings-manager.js": "091b75aba33e0be9fcb656a6ae3a6d12d735ad1ff86ec0f114a26badaf5a477d",
+    "vendor/pi-1.7.0/settings-schema.js": "b2052c78052deddd0a91119a0b997043c6b17006fa75267ecbc9110a7badfbbb",
     "vendor/pi-1.7.0/status-indicator.js": "0273fa7ca1dc4930e653f145371fa90fe7ea91f1d67aadd5059c61b61b54dbfe",
     "vendor/pi-1.7.0/sdk.js": "d3a3d66a933aa2aa5b06785101999be5c6a2f5a3cf363b0db9ddd45a75acdfd8",
     "vendor/pi-1.7.0/extension-types.js": "6ceb3e6ab787d0bd1585051e1c240a90b9c153bcedcc9030f59ccf3f3d595ea1",
@@ -272,7 +277,8 @@
     "vendor/pi-1.7.0/ai-models.js": "b0bf54b71973473cc6bb154018cf0dfda4f776b389ec4bc5e973007bc1cb9b58",
     "vendor/pi-1.7.0/ai-providers-all.js": "f1a69f26d9384744ff032c638721e4d42a949332ba018b0bd200d60566ecb18f",
     "vendor/pi-1.7.0/openai-codex-responses.js": "3a0350bb4618ca64aa741e505539a64f490888b74f831a2e928934d0d408d20a",
-    "vendor/pi-1.7.0/settings.schema.json": "f690c6a9a3f802b0af08cf9893526775f0ab852374f5649b97efeade518d3f1f"
+    "vendor/pi-1.7.0/settings.schema.json": "b3534319313dbc181bf21755ed2336ee9e02b5c8bdaeb652823c2d1f59c70793",
+    "vendor/pi-1.7.0/settings-selector.js": "c089709c6ea05baf7893a312f0c93dce64372204a891c75e47c0d277cb038ae9"
   },
   "monty": {
     "version": "1.0.0",

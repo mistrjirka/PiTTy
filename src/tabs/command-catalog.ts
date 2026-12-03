@@ -80,11 +80,6 @@ export const localCommandChoices: CommandChoice[] = [
 		source: "ui",
 	},
 	{
-		name: "steering-mode",
-		description: "Set steering delivery mode",
-		source: "ui",
-	},
-	{
 		name: "followup-mode",
 		description: "Set follow-up delivery mode",
 		source: "ui",

@@ -161,18 +161,20 @@ managedTest("managed RPC edits duplicate text by ID and atomically merges attach
   }
 }, 45_000);
 
-managedTest("managed RPC delivers user steering before an earlier background notification", async () => {
+managedTest("managed RPC batches corrections before a notification despite legacy serial mode", async () => {
   const f = await fixture();
   try {
     await f.client.setSteeringMode("one-at-a-time");
+    expect((await f.client.getState()).steeringMode).toBe("all");
     await f.hold("response");
     await f.client.prompt("start", "steer", "start");
     await f.started("response");
     await f.client.prompt("/queue-fixture-steer-notify");
     await f.client.getState();
     await f.client.prompt("urgent correction", "steer", "urgent");
+    await f.client.prompt("second correction", "steer", "second");
     expect((await f.users()).map(text)).not.toContain("urgent correction");
-    expect((await f.client.getQueue()).messages.map((item) => item.id)).toContain("urgent");
+    expect((await f.client.getQueue()).messages.map((item) => item.id)).toEqual(["urgent", "second"]);
     await f.release("response");
     await waitFor(async () => (await f.users()).some((message) => text(message) === "urgent correction"), "boundary steering");
     await f.settled();
@@ -180,7 +182,12 @@ managedTest("managed RPC delivers user steering before an earlier background not
     const userIndex = result.messages.findIndex((message) => message.role === "user" && text(message) === "urgent correction");
     const notificationIndex = result.messages.findIndex((message) => message.role === "custom" && message.customType === "fixture-subagent-result");
     expect(userIndex).toBeGreaterThanOrEqual(0);
-    expect(notificationIndex).toBeGreaterThan(userIndex);
+    const secondIndex = result.messages.findIndex((message) => message.role === "user" && text(message) === "second correction");
+    expect(secondIndex).toBeGreaterThan(userIndex);
+    expect(notificationIndex).toBeGreaterThan(secondIndex);
+    const requests = (await readFile(path.join(f.directory, "contexts.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line) as UserMessage[]);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.filter(message => message.role === "user").map(text)).toEqual(expect.arrayContaining(["urgent correction", "second correction"]));
     expect((await f.client.getQueue()).messages).toEqual([]);
   } finally {
     await f.cleanup();

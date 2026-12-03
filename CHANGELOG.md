@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.32
+
+- Always batch pending steering corrections into the next model request with its tool results. Include corrections accepted during next-turn preparation.
+- Remove serial steering from the UI; legacy settings and commands cannot disable batching. Follow-up delivery settings remain unchanged.
+
 ## 1.2.31
 
 - Preserve the active model request and its cache when steering. Deliver queued corrections at the next request boundary with tool results; skip tool calls that have not started.

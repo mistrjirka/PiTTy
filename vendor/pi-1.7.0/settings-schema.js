@@ -175,6 +175,8 @@ export const SettingsSchema = Type.Object({
         default: SETTINGS_DEFAULTS.sessionShareDestination,
     })),
     steeringMode: Type.Optional(Type.Union([Type.Literal("all"), Type.Literal("one-at-a-time")], {
+        description: "Legacy compatibility setting. Steering always delivers all pending messages.",
+        deprecated: true,
         default: SETTINGS_DEFAULTS.steeringMode,
     })),
     followUpMode: Type.Optional(Type.Union([Type.Literal("all"), Type.Literal("one-at-a-time")], {
@@ -308,7 +310,7 @@ export const SettingsSchema = Type.Object({
         default: SETTINGS_DEFAULTS.fullscreenWheelScrollLines,
     })),
     queueMode: Type.Optional(Type.Union([Type.Literal("all"), Type.Literal("one-at-a-time")], {
-        description: "Legacy setting migrated to steeringMode.",
+        description: "Legacy setting migrated to batched steering.",
         deprecated: true,
     })),
     websockets: Type.Optional(Type.Boolean({ description: "Legacy setting migrated to transport.", deprecated: true })),

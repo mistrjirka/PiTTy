@@ -109,12 +109,9 @@ async function runLoop(initialContext, newMessages, initialConfig, signal, emit,
                                 : nextTurnSnapshot.thinkingLevel,
                     };
                 }
-                // Preparation can be long-running (for example, compaction). Pick up steering
-                // queued while it ran. Only poll again if the earlier poll returned nothing;
-                // otherwise one-at-a-time mode would deliver two messages in this turn.
-                if (pendingMessages.length === 0) {
-                    pendingMessages = (await config.getSteeringMessages?.()) || [];
-                }
+                // Include corrections accepted during compaction/preparation in the same
+                // request as the messages already selected. Never serialize steering turns.
+                pendingMessages = [...pendingMessages, ...((await config.getSteeringMessages?.()) || [])];
                 await emit({ type: "turn_start" });
             }
             // Process prepared and queued messages before the next assistant response.

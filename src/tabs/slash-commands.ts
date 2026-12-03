@@ -97,7 +97,6 @@ export class SlashCommandController<T extends SlashRuntime> {
 						"  /memory (Ctrl+M, or Settings > Memory) browse/search/remove persistent memory",
 						"  /tools on|off /sidebar on|off",
 						"  /autocompact on|off /retry on|off",
-						"  /steering-mode all|one-at-a-time",
 						"  /followup-mode all|one-at-a-time",
 						"  Ctrl+T (or Shift+Tab) cycles thinking effort; click a Thinking heading to expand/collapse it.",
 						"",
@@ -160,14 +159,10 @@ export class SlashCommandController<T extends SlashRuntime> {
 				return true;
 			}
 			case "steering-mode": {
-				const mode = parts[0];
-				if (mode !== "all" && mode !== "one-at-a-time") {
-					addSystem("Usage: /steering-mode all|one-at-a-time", "warning");
-					return true;
-				}
-				await runtime.client.setSteeringMode(mode);
+				// Old commands remain harmless for existing users and RPC clients.
+				await runtime.client.setSteeringMode("all");
 				await refreshState(runtime);
-				addSystem(`Steering mode set to ${mode}.`, "success");
+				addSystem("Steering always sends all pending messages together.", "success");
 				return true;
 			}
 			case "followup-mode":
@@ -328,13 +323,12 @@ export class SlashCommandController<T extends SlashRuntime> {
 			`  sidebar: ${this.ports.sidebarEnabled() ? "on" : "off"}`,
 			`  auto compaction: ${state?.autoCompactionEnabled ? "on" : "off"}`,
 			`  auto retry: ${this.ports.autoRetryEnabled() ? "on" : "off"}`,
-			`  steering mode: ${state?.steeringMode ?? "unknown"}`,
+			"  steering: all pending messages together",
 			`  follow-up mode: ${state?.followUpMode ?? "unknown"}`,
 			"",
 			"Change them with:",
 			"  /tools on|off       /sidebar on|off",
 			"  /autocompact on|off /retry on|off",
-			"  /steering-mode all|one-at-a-time",
 			"  /followup-mode all|one-at-a-time",
 			"  /thinking minimal|low|medium|high|xhigh|max",
 			"  /thoughts expanded|collapsed",

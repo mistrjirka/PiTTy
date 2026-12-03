@@ -78,6 +78,13 @@ describe("typed built-in slash command controller", () => {
     expect(parseOnOff("invalid")).toBeUndefined();
   });
 
+  test("legacy serial steering command cannot disable batching", async () => {
+    const f = fixture();
+    expect(await f.controller.handle("/steering-mode one-at-a-time", f.runtime)).toBe(true);
+    expect(f.calls).toEqual(["steer:all", "refresh"]);
+    expect(f.notices.at(-1)?.message).toContain("all pending messages together");
+  });
+
   test("model and thinking settings preserve Pi RPC order", async () => {
     const f = fixture();
     await f.controller.handle("/model other/second", f.runtime);

@@ -279,9 +279,9 @@ export class SettingsManager {
     }
     /** Migrate old settings format to new format */
     static migrateSettings(settings) {
-        // Migrate queueMode -> steeringMode
-        if ("queueMode" in settings && !("steeringMode" in settings)) {
-            settings.steeringMode = settings.queueMode;
+        // Accept legacy settings files without retaining serial steering.
+        if ("queueMode" in settings || "steeringMode" in settings) {
+            settings.steeringMode = "all";
             delete settings.queueMode;
         }
         // Migrate legacy websockets boolean -> transport enum
@@ -572,10 +572,10 @@ export class SettingsManager {
         this.save();
     }
     getSteeringMode() {
-        return this.settings.steeringMode || SETTINGS_DEFAULTS.steeringMode;
+        return "all";
     }
-    setSteeringMode(mode) {
-        this.globalSettings.steeringMode = mode;
+    setSteeringMode(_mode) {
+        this.globalSettings.steeringMode = "all";
         this.markModified("steeringMode");
         this.save();
     }
