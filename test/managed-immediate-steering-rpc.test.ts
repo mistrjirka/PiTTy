@@ -73,7 +73,7 @@ async function fixture(options: { code?: boolean } = {}) {
   };
 }
 
-integrationTest("accepted steering preempts a held model response and preserves queued input exactly once", async () => {
+integrationTest("accepted steering preserves a held model response and delivers queued input exactly once", async () => {
   const f = await fixture();
   try {
     await f.hold("request-1");
@@ -90,12 +90,16 @@ integrationTest("accepted steering preempts a held model response and preserves 
 
     const started = performance.now();
     await f.client.prompt("use the existing implementation", "steer", "correction");
+    expect(f.marker("request-1-aborted")).toBe(false);
+    expect(f.marker("request-2-started")).toBe(false);
+    expect((await f.client.getQueue()).messages.map((item) => item.id)).toContain("correction");
+    await f.release("request-1");
     await f.started("request-2");
     const elapsed = performance.now() - started;
     expect(elapsed).toBeLessThan(2_000);
     await f.settled();
-    expect(f.marker("request-1-aborted")).toBe(true);
-    expect(f.marker("hold-request-1")).toBe(true);
+    expect(f.marker("request-1-aborted")).toBe(false);
+    expect(f.marker("hold-request-1")).toBe(false);
     const messages = await f.messages();
     expect(messages.filter((message) => message.role === "user").map(text))
       .toEqual(["initial task", "use the existing implementation", "later follow-up"]);
@@ -103,7 +107,7 @@ integrationTest("accepted steering preempts a held model response and preserves 
     expect(f.events.filter((event) => event.type === "agent_start")).toHaveLength(1);
     expect(f.events.filter((event) => event.type === "agent_end")).toHaveLength(1);
     expect(messages.filter((message) => message.role === "assistant" && message.stopReason === "error")).toEqual([]);
-    console.log("Immediate steering offline latency: " + Math.round(elapsed) + " ms");
+    console.log("Boundary steering offline latency: " + Math.round(elapsed) + " ms");
   } finally { await f.cleanup(); }
 }, 30_000);
 

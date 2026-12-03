@@ -62,7 +62,7 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 
 | Input | Action |
 | --- | --- |
-| `Enter` | Insert the highlighted slash suggestion first; otherwise submit or send immediate steering |
+| `Enter` | Insert the highlighted slash suggestion first; otherwise submit or queue steering |
 | `Shift+Enter` | Insert a newline |
 | `Alt+Up` | Edit the last pending message |
 | `Up` / `Down` on an empty single-line prompt | Browse session-local prompt history |

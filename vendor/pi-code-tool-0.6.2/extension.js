@@ -364,6 +364,9 @@ export function createPythonExtension(options = {}) {
                 `- Example: call ${toolName} with code like \`${helperExample(visibleRegistry)}\`.`,
                 '',
                 visibleRegistry.renderStubs(),
+                ...(visibleRegistry.has('edit') ? [
+                    'For a targeted replacement, check the current edit signature; when it accepts edits, use edit(path="src/file.ts", edits=[{"oldText": "old text", "newText": "new text"}]). Preserve exact whitespace and use unique matching text.',
+                ] : []),
                 ...(savedSummary
                     ? [
                         '',
@@ -382,7 +385,7 @@ export function createPythonExtension(options = {}) {
                     : []),
                 ...(makeMount
                     ? [
-                        `- The workspace is mounted READ-ONLY at /workspace: read files with open("/workspace/<path>") or pathlib. Helper-tool paths such as ls/find results are relative to the workspace root. Files are not iterable — use .read()/.readlines(); parse JSON with json.loads(text). Writes through the mount raise PermissionError.${writeHelpers.length ? ' Use the listed ' + writeHelpers.map((name) => name + '()').join('/') + ' helpers for derived file changes; use regular edit/write tools for authored content.' : ''}`,
+                        `- The workspace is mounted READ-ONLY at /workspace: read files with open("/workspace/<path>") or pathlib. The /workspace path exists only inside Python. Host tools (including bash/read/edit/write/ls/find) use the real project directory: pass project-relative paths or real host absolute paths, not /workspace paths. Files are not iterable — use .read()/.readlines(); parse JSON with json.loads(text). Writes through the mount raise PermissionError.${writeHelpers.length ? ' Use the listed ' + writeHelpers.map((name) => name + '()').join('/') + ' helpers to change files; they use the same Pi tools and permissions as direct calls.' : ''}`,
                     ]
                     : []),
             ].join('\n');
@@ -411,7 +414,7 @@ export function createPythonExtension(options = {}) {
                 `Use ${toolName} for multi-step tool workflows: loop/filter/aggregate in code and print only the result, instead of issuing many separate tool calls.`,
                 ...(bridge
                     ? [
-                        `Route file changes by how the content is produced. DERIVED content — computed from data (manifests, indexes, conversions, extractions), the same mechanical transform across many files, or writes that must pass programmatic checks first — belongs inside ${toolName} via available write()/edit() helpers: code computes it exactly and verifies before writing${options.autoApprove ? '' : ', and each mutation is shown for approval'}. AUTHORED content — new code or prose you are composing, or a single judgment-driven edit — belongs in the regular edit/write tools.`,
+                        `Use direct edit/write tools or their available Python helpers for both authored and computed changes. Choose the simplest reliable workflow; both paths use the same tool validation and session permissions.`,
                     ]
                     : []),
                 ...(registry.list().length > 0

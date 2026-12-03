@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.7.0",
     "originalSessionManagerSha256": "bd7a15cc87b3e0ee99c9093fcd4b66694eb6fb6a0db9a809fe03d4fa80242e1f",
-    "forkCommit": "cef6db1bca206e4081f673bc4174ce04229da950",
+    "forkCommit": "1354f5386d3c60e288611e54d93178dfe6714969",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -158,7 +158,7 @@
   "codeTool": {
     "version": "0.6.2",
     "originalExtensionSha256": "7b19b6f7eb57b08895cb796921293ea57aee0adaa3639b67d867305c89026018",
-    "forkCommit": "ece0c59208f8ccb858e66c8b870825981b54ebdc",
+    "forkCommit": "cfa0b2ab4d761356ba4967164689ffac209cf570",
     "forkRepository": "https://github.com/mistrjirka/pi-code-tool",
     "modules": [
       {
@@ -229,7 +229,7 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "6ad6f3266b54814c3aeb6ee8968b5fb3121a9a93692521e3da5aa53b7ebfc582",
+    "vendor/pi-code-tool-0.6.2/extension.js": "67776e0e709b374150be667d9014dce8c0f9632d9125d53aabca465788990f3a",
     "vendor/pi-code-tool-0.6.2/state-codec.js": "8871bfcd41753b85e3cb114d09ce25d8c9d475371b9e8a33d3e24ed1d96edf1b",
     "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
@@ -251,8 +251,8 @@
     "vendor/pi-1.7.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
     "vendor/pi-1.7.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
     "vendor/pi-1.7.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
-    "vendor/pi-1.7.0/agent.js": "7907d9003ac8ba0887d69a30d6a7111e1ddcfcfdc7a0707e134a29601142af61",
-    "vendor/pi-1.7.0/agent-loop.js": "07e5e605c7e60377871fb0dda3f9b544ade053fe7dfd885b0476da6acc0789f1",
+    "vendor/pi-1.7.0/agent.js": "b53358fb58fdcc9fa7df5ba0d2a61d0bdf753c5bbf214f632bddad6001ce62f0",
+    "vendor/pi-1.7.0/agent-loop.js": "e4378e1147accb5cb274746f19bb6065afcf080776aa4faef0bcda390da6518b",
     "vendor/pi-1.7.0/agent-session-runtime.js": "b2005952a6c49638f7f9d7616a13cd5a97feab84a9657dbb5d6d0c64be7d20d9",
     "vendor/pi-1.7.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
     "vendor/pi-1.7.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",

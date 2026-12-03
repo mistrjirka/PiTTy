@@ -276,9 +276,11 @@ function withToolChanges(message, { toolsAdded, toolsRemoved }) {
  */
 async function streamAssistantResponse(context, config, signal, emit, streamFunction) {
     const steeringSignal = config.getUserSteeringSignal?.();
-    // Scope steering cancellation to this response. A stateful provider can keep
-    // its request alive while Pi runs a tool, after generation has finished.
-    // The run signal still propagates explicit cancellation during tool execution.
+    // Steering may invalidate request preparation, but it must not cancel an
+    // already-submitted provider request. Stateful providers can lose their
+    // cached transcript on cancellation. Finish the current response, skip
+    // effects that have not started, then attach steering to the next request.
+    // Explicit cancellation still propagates through the run signal.
     const requestSteering = steeringSignal ? new AbortController() : undefined;
     const requestSignal = requestSteering && signal
         ? AbortSignal.any([requestSteering.signal, signal])
@@ -289,9 +291,11 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
         rejectSteering = reject;
     });
     let response;
+    let submitted = false;
     const onSteering = () => {
+        if (submitted)
+            return;
         requestSteering?.abort(steeringSignal?.reason);
-        response?.end();
         rejectSteering(steeringError);
     };
     steeringSignal?.addEventListener("abort", onSteering, { once: true });
@@ -325,24 +329,18 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
         // Do not submit a request if input arrived while an asynchronous context/auth hook was running.
         if (steeringSignal?.aborted)
             throw steeringError;
+        submitted = true;
+        steeringSignal?.removeEventListener("abort", onSteering);
         const opening = Promise.resolve(streamFunction(config.model, llmContext, {
             ...config,
             apiKey: resolvedApiKey,
             identity: mergeClientIdentity(DEFAULT_AGENT_IDENTITY, config.identity),
             signal: requestSignal,
         }));
-        // A provider may finish opening after cancellation. Close its consumer without waiting for it.
-        void opening.then((stream) => {
-            if (steeringSignal?.aborted)
-                stream.end();
-        }, () => { });
-        response = await wait(opening);
+        response = await opening;
         const iterator = response[Symbol.asyncIterator]();
         while (true) {
             const next = await iterator.next();
-            // Provider events can already be buffered when cancellation wins. None may launch tools.
-            if (steeringSignal?.aborted && !signal?.aborted)
-                throw steeringError;
             if (next.done)
                 break;
             const event = next.value;
@@ -374,13 +372,13 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
                     break;
                 case "done":
                 case "error":
-                    return finish(await wait(response.result()), false);
+                    return finish(await response.result(), false);
             }
         }
-        return finish(await wait(response.result()), false);
+        return finish(await response.result(), false);
     }
     catch (error) {
-        if (error !== steeringError && !steeringSignal?.aborted)
+        if (submitted || (error !== steeringError && !steeringSignal?.aborted))
             throw error;
         // Providers mutate their partial message while streaming. Snapshot before ending the consumer.
         const completed = response ? await Promise.race([response.result(), Promise.resolve(undefined)]) : undefined;

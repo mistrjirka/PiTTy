@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.31
+
+- Preserve the active model request and its cache when steering. Deliver queued corrections at the next request boundary with tool results; skip tool calls that have not started.
+- Clarify Python sandbox paths, exact edit argument examples, and the equivalent direct and Python file-editing helpers. Preserve normal validation and permissions.
+- Refresh the maintained DoppelClaude provider with interrupt synchronization, authoritative nested tool argument recovery, and wire-schema regression coverage.
+
 ## 1.2.30
 
 - Fix local Ctrl+V clipboard image and text pasting by passing only parameter-free MIME types to OpenTUI.

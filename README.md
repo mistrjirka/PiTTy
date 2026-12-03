@@ -110,7 +110,7 @@ Inside PiTTy, the essentials are: `Enter` sends (or accepts a slash suggestion),
 
 ## Managed Pi runtime (automatic)
 
-`pitty upgrade` also stages a patched private copy of Pi. It adds immediate steering, editable pending messages, session memory and Python tool checkpoints. Large Python results use compact previews with saved output that the agent can read in pages. It leaves global Pi, settings, credentials and sessions unchanged. Upgrades also refresh installed, unpinned maintained Pi extensions and owned agent profiles; use `pitty upgrade --no-extensions` to skip extension refresh. If your installed Pi differs from the verified version (currently **Pi 1.7.0** with **pi-code-tool 0.6.2**), PiTTy prepares the matching private Pi base when possible. Otherwise it reports why the managed runtime is unavailable. Opt out with `PITTY_USE_UPSTREAM_PI=1 pitty`. Details: [Managed Pi runtime](docs/managed-runtime.md).
+`pitty upgrade` also stages a patched private copy of Pi. It adds cache-preserving steering, editable pending messages, session memory and Python tool checkpoints. Large Python results use compact previews with saved output that the agent can read in pages. It leaves global Pi, settings, credentials and sessions unchanged. Upgrades also refresh installed, unpinned maintained Pi extensions and owned agent profiles; use `pitty upgrade --no-extensions` to skip extension refresh. If your installed Pi differs from the verified version (currently **Pi 1.7.0** with **pi-code-tool 0.6.2**), PiTTy prepares the matching private Pi base when possible. Otherwise it reports why the managed runtime is unavailable. Opt out with `PITTY_USE_UPSTREAM_PI=1 pitty`. Details: [Managed Pi runtime](docs/managed-runtime.md).
 
 ## Optional integrations
 

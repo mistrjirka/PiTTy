@@ -171,8 +171,10 @@ managedTest("managed RPC delivers user steering before an earlier background not
     await f.client.prompt("/queue-fixture-steer-notify");
     await f.client.getState();
     await f.client.prompt("urgent correction", "steer", "urgent");
-    await waitFor(async () => (await f.users()).some((message) => text(message) === "urgent correction"), "immediate user steering");
+    expect((await f.users()).map(text)).not.toContain("urgent correction");
+    expect((await f.client.getQueue()).messages.map((item) => item.id)).toContain("urgent");
     await f.release("response");
+    await waitFor(async () => (await f.users()).some((message) => text(message) === "urgent correction"), "boundary steering");
     await f.settled();
     const result = await f.client.rpc({ type: "get_messages" }) as { messages: Array<UserMessage | { role: "custom"; customType: string } | { role: "assistant" }> };
     const userIndex = result.messages.findIndex((message) => message.role === "user" && text(message) === "urgent correction");

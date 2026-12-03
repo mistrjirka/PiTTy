@@ -20,9 +20,9 @@ If the installed Pi or code-tool differs from the verified versions, PiTTy uses 
 
 For local source builds with matching upstream packages, run `npm run install:fork-runtime` once to prepare the managed runtime. The installer does not modify any global Pi configuration.
 
-## Immediate steering and code output
+## Cache-preserving steering and code output
 
-New user steering interrupts the active model request and starts a replacement request with the accepted message. Follow-ups and background notifications remain queued. Compaction finishes before queued input is processed.
+New user steering is queued immediately. Pi lets the submitted model response finish, skips tool calls that have not started, and sends the steering message with the next request, including any tool results. This preserves the active provider cache. Running tool calls keep their results. Follow-ups and background notifications remain queued. Compaction finishes before queued input is processed.
 
 When a Python host call is running, the code tool yields a cell ID so Pi can respond. The current call keeps its result, and the script pauses before another host call. `code({"wait":"<cell-id>"})` collects that execution. A paused script continues with `code({"resume":true})`, without repeating completed calls. `cancel` explicitly cancels a live cell. After a process stops without recording completion, the tool reports an unknown outcome and requires checking the effects before abandoning or resetting it.
 
