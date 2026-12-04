@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ImageRenderable, resolveImageRenderProtocol } from "@opentui/core";
+import { ImageRenderable, ScrollBoxRenderable, resolveImageRenderProtocol } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { MessageView } from "../src/ui/message.tsx";
 import { ToolImagePreviews } from "../src/ui/tool-image-previews.tsx";
@@ -151,4 +151,43 @@ test("landscape and portrait images stay inside narrow and short viewports", asy
 			expect(image.height).toBeLessThanOrEqual(4);
 		} finally { setup.renderer.destroy(); }
 	}
+});
+
+test("large images use a bounded native source, unchanged while scrolling", async () => {
+	const [expanded, setExpanded] = createSignal(false);
+	const data = Buffer.from(await Bun.file(new URL("./fixtures/image-scroll-large.png", import.meta.url)).arrayBuffer()).toString("base64");
+	const setup = await mount(() => <scrollbox id="image-scroll" height={40} scrollY viewportCulling>
+		<box height={10} flexShrink={0} />
+		<ToolImagePreviews id="large" images={[{ mimeType: "image/png", data }]} expanded={expanded()} />
+		<box height={60} flexShrink={0} />
+	</scrollbox>, 100, 40);
+	try {
+		const image = setup.renderer.root.findDescendantById("large-0-pixels");
+		const scroll = setup.renderer.root.findDescendantById("image-scroll");
+		expect(image).toBeInstanceOf(ImageRenderable);
+		expect(scroll).toBeInstanceOf(ScrollBoxRenderable);
+		if (!(image instanceof ImageRenderable) || !(scroll instanceof ScrollBoxRenderable)) return;
+		await image.loadPromise;
+		expect(image.loadError).toBeFalsy();
+		expect(image.image!.width).toBeLessThan(1800);
+		expect(image.image!.height).toBeLessThan(1200);
+		const source = image.source;
+		const thumbnailWidth = image.image!.width;
+		for (let i = 0; i < 12; i++) {
+			scroll.scrollTo(i);
+			await setup.renderOnce();
+			expect(image.source).toBe(source);
+		}
+		setExpanded(true);
+		await setup.flush();
+		await image.loadPromise;
+		expect(image.loadError).toBeFalsy();
+		expect(image.image!.width).toBeGreaterThan(thumbnailWidth);
+		expect(image.image!.width).toBeLessThanOrEqual(1800);
+		setExpanded(false);
+		await setup.flush();
+		await image.loadPromise;
+		expect(image.image!.width).toBe(thumbnailWidth);
+		expect(setup.captureCharFrame()).not.toContain("iVBOR");
+	} finally { setup.renderer.destroy(); }
 });

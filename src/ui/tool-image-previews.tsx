@@ -1,7 +1,7 @@
 /** Render bounded tool-result images with OpenTUI's terminal protocol detection. */
-import { type BoxRenderable, type ImageRenderable, imageInfo } from "@opentui/core";
-import { useTerminalDimensions } from "@opentui/solid";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { type BoxRenderable, type ImageRenderable, NativeImage, imageInfo } from "@opentui/core";
+import { useRenderer, useTerminalDimensions } from "@opentui/solid";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { ToolResultImage } from "../state/conversation-shared.ts";
 import { colors } from "./theme.ts";
 
@@ -31,6 +31,24 @@ export function prepareToolImage(image: ToolResultImage): PreparedImage | undefi
 	}
 }
 
+/** Bound the native graphics payload to the visible pixel size, without upscaling.
+ * Kitty otherwise encodes the original image, even for a nine-row thumbnail.
+ * When a terminal has not reported its pixel dimensions, use a conservative
+ * 16px-wide cell and its reported (or default) aspect ratio. */
+export function previewPixelSize(
+	image: Pick<PreparedImage, "width" | "height">,
+	cells: { width: number; height: number },
+	cellWidth: number,
+	cellHeight: number,
+) {
+	const scale = Math.min(1, cells.width * cellWidth / image.width,
+		cells.height * cellHeight / image.height);
+	return {
+		width: Math.max(1, Math.round(image.width * scale)),
+		height: Math.max(1, Math.round(image.height * scale)),
+	};
+}
+
 function ImagePreview(props: {
 	image: ToolResultImage;
 	id: string;
@@ -38,6 +56,7 @@ function ImagePreview(props: {
 	availableWidth: number;
 }) {
 	const viewport = useTerminalDimensions();
+	const renderer = useRenderer();
 	const prepared = createMemo(() => prepareToolImage(props.image));
 	const [loadFailed, setLoadFailed] = createSignal(false);
 	const [imageNode, setImageNode] = createSignal<ImageRenderable>();
@@ -51,6 +70,38 @@ function ImagePreview(props: {
 		// container already accounts for sidebars, inspector panels and padding.
 		return image && node ? node.getFittedSize(maxWidth, maxHeight, undefined, image.width, image.height)
 			: { width: 0, height: 0 };
+	}, undefined, { equals: (a, b) => a.width === b.width && a.height === b.height });
+	const displaySource = createMemo(() => {
+		const image = prepared();
+		const cells = size();
+		const node = imageNode();
+		if (!image || !node || cells.width <= 0 || cells.height <= 0) return undefined;
+		const terminal = viewport();
+		const resolution = renderer.resolution;
+		const cellWidth = resolution && resolution.width > 0 && terminal.width > 0
+			? resolution.width / terminal.width : 16;
+		const cellHeight = resolution && resolution.height > 0 && terminal.height > 0
+			? resolution.height / terminal.height : cellWidth * node.cellAspectRatio;
+		const target = previewPixelSize(image, cells, cellWidth, cellHeight);
+		if (target.width === image.width && target.height === image.height) return image.bytes;
+		try {
+			const original = NativeImage.decode(image.bytes);
+			try {
+				const resized = original.resize({ ...target, kernel: "area" });
+				// ImageRenderable retains its own reference to this image when it
+				// receives the source. Dispose our reference on resize or unmount.
+				onCleanup(() => resized.dispose());
+				return resized;
+			} finally { original.dispose(); }
+		} catch {
+			// Preserve the existing decoder/error handling if resizing fails.
+			return image.bytes;
+		}
+	});
+	createEffect(() => {
+		const node = imageNode();
+		const source = displaySource();
+		if (node && !node.isDestroyed) node.source = source;
 	});
 	return (
 		<box id={props.id} flexDirection="column" minWidth={0} flexShrink={0}>
@@ -60,10 +111,10 @@ function ImagePreview(props: {
 					: "Image preview unavailable"}
 			</text>
 			<Show when={loadFailed() ? undefined : prepared()}>
-				{(value) => <image id={`${props.id}-pixels`} ref={(node) => setImageNode(node)}
-					source={value().bytes} protocol="auto" fit="fit"
+				<image id={`${props.id}-pixels`} ref={(node) => setImageNode(node)}
+					protocol="auto" fit="fit"
 					width={size().width} height={size().height}
-					onError={() => setLoadFailed(true)} />}
+					onError={() => setLoadFailed(true)} />
 			</Show>
 			<Show when={loadFailed()}>
 				<text fg={colors.muted}>Could not decode this image.</text>

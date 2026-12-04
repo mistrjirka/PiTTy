@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.33
+
+- Fix severe scrolling stalls with large tool-result images in Kitty-compatible terminals by preparing display-sized images once per preview size instead of repeatedly drawing the full-resolution source.
+- Preserve automatic terminal protocol selection, image aspect ratio, expanded previews and the original tool-result image.
+- Add a scrolling regression test and reproducible native image benchmark.
+
 ## 1.2.32
 
 - Always batch pending steering corrections into the next model request with its tool results. Include corrections accepted during next-turn preparation.
