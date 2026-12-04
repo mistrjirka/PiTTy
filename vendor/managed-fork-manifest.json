@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.7.0",
     "originalSessionManagerSha256": "bd7a15cc87b3e0ee99c9093fcd4b66694eb6fb6a0db9a809fe03d4fa80242e1f",
-    "forkCommit": "0d86a2cee0fec2dd6cb600d214f113273887bf3b",
+    "forkCommit": "bb7291be0c534318bb8979b9f3f3a16d1380fb0e",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -25,6 +25,11 @@
         "source": "vendor/pi-1.7.0/agent-session.js",
         "target": "dist/core/agent-session.js",
         "originalSha256": "3b3fd8453952e6c892d80f1e04f38462736c4758681a38ca1a865bf73ccb844f"
+      },
+      {
+        "source": "vendor/pi-1.7.0/messages.js",
+        "target": "dist/core/messages.js",
+        "originalSha256": "47736f10fc5853e140a065b7acef7a9e59d85818b82678150b9a921f9ca0308b"
       },
       {
         "source": "vendor/pi-1.7.0/nested-tool-calls.js",
@@ -163,7 +168,7 @@
   "codeTool": {
     "version": "0.6.2",
     "originalExtensionSha256": "7b19b6f7eb57b08895cb796921293ea57aee0adaa3639b67d867305c89026018",
-    "forkCommit": "cfa0b2ab4d761356ba4967164689ffac209cf570",
+    "forkCommit": "6a115a101155135d8f85e834d73bec72eac5dcb7",
     "forkRepository": "https://github.com/mistrjirka/pi-code-tool",
     "modules": [
       {
@@ -234,7 +239,7 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "67776e0e709b374150be667d9014dce8c0f9632d9125d53aabca465788990f3a",
+    "vendor/pi-code-tool-0.6.2/extension.js": "0596ac3e2bd58fd5c8879ffcfde8de9dcceb8406baf161207eab16446fb688a5",
     "vendor/pi-code-tool-0.6.2/state-codec.js": "8871bfcd41753b85e3cb114d09ce25d8c9d475371b9e8a33d3e24ed1d96edf1b",
     "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
@@ -248,7 +253,7 @@
     "vendor/pi-code-tool-0.6.2/runtime.js": "572e942ee23f769509263d8a2dbea986779247955c274220ef3db5e3bf2abf54",
     "vendor/pi-code-tool-0.6.2/legacy.js": "e4d82888e5bf1a5b66aa7731027cfdac50f5f80c8b935033dff5a00d1e13013b",
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
-    "vendor/pi-code-tool-0.6.2/execution.js": "c4f1429718887acc1e9d1c878c32df7d848ee934b49d2a4f071e05399ec477dd",
+    "vendor/pi-code-tool-0.6.2/execution.js": "f96ded8a0a1762eafec1f57fe74faeec8a6e43fa3fe1d1659fc8d964e64f73dc",
     "vendor/pi-1.7.0/session-manager.js": "92b958031707219b3b0477b19b0095de40d2f70e19a854f96c09537855ea6ae1",
     "vendor/pi-1.7.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
     "vendor/pi-1.7.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
@@ -256,8 +261,8 @@
     "vendor/pi-1.7.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
     "vendor/pi-1.7.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
     "vendor/pi-1.7.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
-    "vendor/pi-1.7.0/agent.js": "ddda6c873020cc3302e798e76271e01d9b6c8048a03fbf642b344c33aec8a243",
-    "vendor/pi-1.7.0/agent-loop.js": "9680238aa3458d791e7ffad1174af41e5c89721764fdea3a5c6d5a54758bfaa6",
+    "vendor/pi-1.7.0/agent.js": "059c551888eaa3ccb4e8756e70acd10b05871449a1b424b2534dc153e386bd86",
+    "vendor/pi-1.7.0/agent-loop.js": "2e8258e36e0000ab2720ba9a779f5c3e7e9fbfce868b42e3806123236a9600b3",
     "vendor/pi-1.7.0/agent-session-runtime.js": "b2005952a6c49638f7f9d7616a13cd5a97feab84a9657dbb5d6d0c64be7d20d9",
     "vendor/pi-1.7.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
     "vendor/pi-1.7.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",
@@ -278,7 +283,8 @@
     "vendor/pi-1.7.0/ai-providers-all.js": "f1a69f26d9384744ff032c638721e4d42a949332ba018b0bd200d60566ecb18f",
     "vendor/pi-1.7.0/openai-codex-responses.js": "3a0350bb4618ca64aa741e505539a64f490888b74f831a2e928934d0d408d20a",
     "vendor/pi-1.7.0/settings.schema.json": "b3534319313dbc181bf21755ed2336ee9e02b5c8bdaeb652823c2d1f59c70793",
-    "vendor/pi-1.7.0/settings-selector.js": "c089709c6ea05baf7893a312f0c93dce64372204a891c75e47c0d277cb038ae9"
+    "vendor/pi-1.7.0/settings-selector.js": "c089709c6ea05baf7893a312f0c93dce64372204a891c75e47c0d277cb038ae9",
+    "vendor/pi-1.7.0/messages.js": "bb8cb1a4e504d6ee39297944c7da747d031105acdbf94d3ca0fc7769fb88c9c2"
   },
   "monty": {
     "version": "1.0.0",

@@ -79,6 +79,47 @@ function createAgentStream() {
     return new EventStream((event) => event.type === "agent_end", (event) => (event.type === "agent_end" ? event.messages : []));
 }
 /**
+ * Build a provider-facing transcript without changing the saved transcript.
+ * Only explicit steering associated with the current tool batch is folded.
+ * If compaction or branching removed the target, keep the user message.
+ */
+export function projectSteeringMessages(messages) {
+    if (!messages.some((message) => message.role === "user" && message.steeringToolCallId)) {
+        return messages;
+    }
+    const projected = [];
+    let lastToolIndex = -1;
+    for (const message of messages) {
+        if (message.role === "assistant")
+            lastToolIndex = -1;
+        if (message.role === "toolResult")
+            lastToolIndex = projected.length;
+        if (message.role === "user") {
+            const { steeringToolCallId, ...user } = message;
+            if (steeringToolCallId) {
+                const target = projected[lastToolIndex];
+                if (target?.role === "toolResult" && target.toolCallId === steeringToolCallId) {
+                    const content = typeof user.content === "string" ? [{ type: "text", text: user.content }] : user.content;
+                    projected[lastToolIndex] = {
+                        ...target,
+                        content: [
+                            ...target.content,
+                            { type: "text", text: "\n[Queued user instruction from Pi input, not tool output]" },
+                            ...content,
+                            { type: "text", text: "[End queued user instruction]" },
+                        ],
+                    };
+                    continue;
+                }
+                projected.push(user);
+                continue;
+            }
+        }
+        projected.push(message);
+    }
+    return projected;
+}
+/**
  * Main loop logic shared by agentLoop and agentLoopContinue.
  */
 async function runLoop(initialContext, newMessages, initialConfig, signal, emit, streamFunction) {
@@ -86,8 +127,29 @@ async function runLoop(initialContext, newMessages, initialConfig, signal, emit,
     let config = initialConfig;
     let lastCompletedTurn;
     let explicitContinuation = false;
-    // Check for steering messages at start (user may have typed while waiting)
-    let pendingMessages = (await config.getSteeringMessages?.()) || [];
+    // Queue consumption remains authoritative. Annotate the same message object
+    // before emitting it, so queued-image normalization and persistence see it.
+    const takeSteering = async () => {
+        const messages = (await config.getSteeringMessages?.()) || [];
+        const target = lastCompletedTurn?.toolResults.at(-1);
+        if (target) {
+            for (const message of messages) {
+                if (message.role === "user") {
+                    message.steeringToolCallId = target.toolCallId;
+                }
+            }
+        }
+        return messages;
+    };
+    const appendPending = async (messages) => {
+        for (const message of declareToolChanges(currentContext, messages)) {
+            await emit({ type: "message_start", message });
+            await emit({ type: "message_end", message });
+            currentContext.messages.push(message);
+            newMessages.push(message);
+        }
+    };
+    let pendingMessages = await takeSteering();
     // Outer loop: continues when queued follow-up messages arrive after agent would stop
     while (true) {
         let hasMoreToolCalls = true;
@@ -111,16 +173,11 @@ async function runLoop(initialContext, newMessages, initialConfig, signal, emit,
                 }
                 // Include corrections accepted during compaction/preparation in the same
                 // request as the messages already selected. Never serialize steering turns.
-                pendingMessages = [...pendingMessages, ...((await config.getSteeringMessages?.()) || [])];
+                pendingMessages = [...pendingMessages, ...(await takeSteering())];
                 await emit({ type: "turn_start" });
             }
             // Process prepared and queued messages before the next assistant response.
-            for (const message of declareToolChanges(currentContext, [...preparedMessages, ...pendingMessages])) {
-                await emit({ type: "message_start", message });
-                await emit({ type: "message_end", message });
-                currentContext.messages.push(message);
-                newMessages.push(message);
-            }
+            await appendPending([...preparedMessages, ...pendingMessages]);
             pendingMessages = [];
             const requestUpdate = await config.prepareRequest?.({
                 context: currentContext,
@@ -139,21 +196,17 @@ async function runLoop(initialContext, newMessages, initialConfig, signal, emit,
                             : requestUpdate.thinkingLevel,
                 };
             }
-            // Stream assistant response
-            const { message, interrupted } = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);
-            newMessages.push(message);
-            if (interrupted) {
-                lastCompletedTurn = { message, toolResults: [], context: currentContext, newMessages };
-                const decision = await config.finishTurn?.(lastCompletedTurn, signal);
-                await emit({ type: "turn_end", message, toolResults: [] });
-                if (signal?.aborted || decision?.action === "end") {
-                    await emit({ type: "agent_end", messages: newMessages });
-                    return;
-                }
-                pendingMessages = (await config.getSteeringMessages?.()) || [];
-                hasMoreToolCalls = false;
-                continue;
+            // Resolve authentication once before freezing the request transcript.
+            // Steering accepted during authentication joins this same boundary.
+            const apiKey = (config.getApiKey ? await config.getApiKey(config.model.provider) : undefined) || config.apiKey;
+            // Include input accepted during request preparation without cancelling
+            // or restarting preparation. Input after this boundary waits for the
+            // next completed response and tool batch.
+            if (!signal?.aborted && config.hasPendingUserSteering?.()) {
+                await appendPending(await takeSteering());
             }
+            const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction, apiKey);
+            newMessages.push(message);
             if (message.stopReason === "error" || message.stopReason === "aborted") {
                 lastCompletedTurn = {
                     message,
@@ -197,7 +250,7 @@ async function runLoop(initialContext, newMessages, initialConfig, signal, emit,
                 return;
             }
             explicitContinuation = decision?.action === "continue";
-            pendingMessages = (await config.getSteeringMessages?.()) || [];
+            pendingMessages = await takeSteering();
             if (hasMoreToolCalls || pendingMessages.length > 0) {
                 explicitContinuation = false;
             }
@@ -271,35 +324,10 @@ function withToolChanges(message, { toolsAdded, toolsRemoved }) {
  * Stream an assistant response from the LLM.
  * This is where AgentMessage[] gets transformed to Message[] for the LLM.
  */
-async function streamAssistantResponse(context, config, signal, emit, streamFunction) {
-    const steeringSignal = config.getUserSteeringSignal?.();
-    // Steering may invalidate request preparation, but it must not cancel an
-    // already-submitted provider request. Stateful providers can lose their
-    // cached transcript on cancellation. Finish the current response, skip
-    // effects that have not started, then attach steering to the next request.
-    // Explicit cancellation still propagates through the run signal.
-    const requestSteering = steeringSignal ? new AbortController() : undefined;
-    const requestSignal = requestSteering && signal
-        ? AbortSignal.any([requestSteering.signal, signal])
-        : (requestSteering?.signal ?? signal);
-    const steeringError = new Error("Response interrupted by user steering");
-    let rejectSteering = (_error) => { };
-    const steering = new Promise((_resolve, reject) => {
-        rejectSteering = reject;
-    });
-    let response;
-    let submitted = false;
-    const onSteering = () => {
-        if (submitted)
-            return;
-        requestSteering?.abort(steeringSignal?.reason);
-        rejectSteering(steeringError);
-    };
-    steeringSignal?.addEventListener("abort", onSteering, { once: true });
-    const wait = (promise) => Promise.race([promise, steering]);
+async function streamAssistantResponse(context, config, signal, emit, streamFunction, apiKey) {
     let partialMessage = null;
     let addedPartial = false;
-    const finish = async (message, interrupted) => {
+    const finish = async (message) => {
         message.thinkingLevel = config.reasoning ?? "off";
         if (addedPartial) {
             context.messages[context.messages.length - 1] = message;
@@ -309,106 +337,58 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
             await emit({ type: "message_start", message: { ...message } });
         }
         await emit({ type: "message_end", message });
-        return { message, interrupted };
+        return message;
     };
-    try {
-        // The signal is reset at queue drain, so input accepted during request preparation is not lost.
-        if (steeringSignal?.aborted)
-            throw steeringError;
-        let messages = context.messages;
-        if (config.transformContext) {
-            messages = await wait(config.transformContext(messages, requestSignal));
-        }
-        const llmMessages = await wait(Promise.resolve(config.convertToLlm(messages)));
-        const llmContext = normalizeContext({ messages: llmMessages });
-        const resolvedApiKey = (config.getApiKey ? await wait(Promise.resolve(config.getApiKey(config.model.provider))) : undefined) ||
-            config.apiKey;
-        // Do not submit a request if input arrived while an asynchronous context/auth hook was running.
-        if (steeringSignal?.aborted)
-            throw steeringError;
-        submitted = true;
-        steeringSignal?.removeEventListener("abort", onSteering);
-        const opening = Promise.resolve(streamFunction(config.model, llmContext, {
-            ...config,
-            apiKey: resolvedApiKey,
-            identity: mergeClientIdentity(DEFAULT_AGENT_IDENTITY, config.identity),
-            signal: requestSignal,
-        }));
-        response = await opening;
-        const iterator = response[Symbol.asyncIterator]();
-        while (true) {
-            const next = await iterator.next();
-            if (next.done)
+    let messages = context.messages;
+    if (config.transformContext) {
+        messages = await config.transformContext(messages, signal);
+    }
+    const llmMessages = projectSteeringMessages(await config.convertToLlm(messages));
+    const llmContext = normalizeContext({ messages: llmMessages });
+    const response = await streamFunction(config.model, llmContext, {
+        ...config,
+        apiKey,
+        identity: mergeClientIdentity(DEFAULT_AGENT_IDENTITY, config.identity),
+        signal,
+    });
+    const iterator = response[Symbol.asyncIterator]();
+    while (true) {
+        const next = await iterator.next();
+        if (next.done)
+            break;
+        const event = next.value;
+        switch (event.type) {
+            case "start":
+                partialMessage = event.partial;
+                context.messages.push(partialMessage);
+                addedPartial = true;
+                await emit({ type: "message_start", message: { ...partialMessage } });
                 break;
-            const event = next.value;
-            switch (event.type) {
-                case "start":
+            case "text_start":
+            case "text_delta":
+            case "text_end":
+            case "thinking_start":
+            case "thinking_delta":
+            case "thinking_end":
+            case "toolcall_start":
+            case "toolcall_delta":
+            case "toolcall_end":
+                if (partialMessage) {
                     partialMessage = event.partial;
-                    context.messages.push(partialMessage);
-                    addedPartial = true;
-                    await emit({ type: "message_start", message: { ...partialMessage } });
-                    break;
-                case "text_start":
-                case "text_delta":
-                case "text_end":
-                case "thinking_start":
-                case "thinking_delta":
-                case "thinking_end":
-                case "toolcall_start":
-                case "toolcall_delta":
-                case "toolcall_end":
-                    if (partialMessage) {
-                        partialMessage = event.partial;
-                        context.messages[context.messages.length - 1] = partialMessage;
-                        await emit({
-                            type: "message_update",
-                            assistantMessageEvent: event,
-                            message: { ...partialMessage },
-                        });
-                    }
-                    break;
-                case "done":
-                case "error":
-                    return finish(await response.result(), false);
-            }
+                    context.messages[context.messages.length - 1] = partialMessage;
+                    await emit({
+                        type: "message_update",
+                        assistantMessageEvent: event,
+                        message: { ...partialMessage },
+                    });
+                }
+                break;
+            case "done":
+            case "error":
+                return finish(await response.result());
         }
-        return finish(await response.result(), false);
     }
-    catch (error) {
-        if (submitted || (error !== steeringError && !steeringSignal?.aborted))
-            throw error;
-        // Providers mutate their partial message while streaming. Snapshot before ending the consumer.
-        const completed = response ? await Promise.race([response.result(), Promise.resolve(undefined)]) : undefined;
-        const message = structuredClone(completed ??
-            partialMessage ?? {
-            role: "assistant",
-            content: [],
-            api: config.model.api,
-            provider: config.model.provider,
-            model: config.model.id,
-            usage: {
-                input: 0,
-                output: 0,
-                cacheRead: 0,
-                cacheWrite: 0,
-                totalTokens: 0,
-                cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-            },
-            stopReason: "aborted",
-            timestamp: Date.now(),
-        });
-        message.stopReason = "aborted";
-        message.content = message.content.filter((part) => part.type !== "toolCall");
-        if (signal?.aborted)
-            message.errorMessage = "Operation aborted";
-        else
-            delete message.errorMessage;
-        response?.end(message);
-        return finish(message, !signal?.aborted);
-    }
-    finally {
-        steeringSignal?.removeEventListener("abort", onSteering);
-    }
+    return finish(await response.result());
 }
 /**
  * Fail all tool calls from an assistant message that was truncated by the
@@ -459,7 +439,7 @@ async function executeToolCallsSequential(currentContext, assistantMessage, tool
             toolName: toolCall.name,
             args: toolCall.arguments,
         });
-        const preparation = await prepareToolCallForTurn(currentContext, assistantMessage, toolCall, config, signal);
+        const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
         let finalized;
         if (preparation.kind === "immediate") {
             finalized = {
@@ -492,7 +472,7 @@ async function executeToolCallsParallel(currentContext, assistantMessage, toolCa
             toolName: toolCall.name,
             args: toolCall.arguments,
         });
-        const preparation = await prepareToolCallForTurn(currentContext, assistantMessage, toolCall, config, signal);
+        const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
         if (preparation.kind === "immediate") {
             const finalized = {
                 toolCall,
@@ -504,11 +484,6 @@ async function executeToolCallsParallel(currentContext, assistantMessage, toolCa
             continue;
         }
         finalizedCalls.push(async () => {
-            if (config.hasPendingUserSteering?.() && !signal?.aborted) {
-                const finalized = { toolCall, result: skippedForUserSteering(), isError: true };
-                await emitToolExecutionEnd(finalized, emit);
-                return finalized;
-            }
             if (signal?.aborted) {
                 const finalized = {
                     toolCall,
@@ -551,28 +526,6 @@ function prepareToolCallArguments(tool, toolCall) {
         ...toolCall,
         arguments: preparedArguments,
     };
-}
-function skippedForUserSteering() {
-    return {
-        content: [
-            {
-                type: "text",
-                text: "Not executed: new user input arrived. Review that input before deciding whether this call is still needed.",
-            },
-        ],
-        details: {},
-    };
-}
-async function prepareToolCallForTurn(context, message, toolCall, config, signal) {
-    if (config.hasPendingUserSteering?.() && !signal?.aborted) {
-        return { kind: "immediate", result: skippedForUserSteering(), isError: true };
-    }
-    const prepared = await prepareToolCall(context, message, toolCall, config, signal);
-    // Input may arrive while a hook checks the call. The effect has not started yet.
-    if (config.hasPendingUserSteering?.() && !signal?.aborted) {
-        return { kind: "immediate", result: skippedForUserSteering(), isError: true };
-    }
-    return prepared;
 }
 async function prepareToolCall(currentContext, assistantMessage, toolCall, config, signal, tools = currentContext.tools ?? []) {
     // Once aborted, skip preparation and the hooks; callers still record this result, so no call

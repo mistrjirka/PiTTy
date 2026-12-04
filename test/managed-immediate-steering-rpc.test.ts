@@ -135,7 +135,7 @@ async function nextCode(directory: string, id: string, args: Record<string, unkn
   }));
 }
 
-integrationTest("steering yields a live Python call, resumes once, and restores saved output after restart", async () => {
+integrationTest("steering waits for complete Python output and attaches every correction in the next provider request", async () => {
   const f = await fixture({ code: true });
   try {
     await f.hold("tool-first");
@@ -145,59 +145,55 @@ integrationTest("steering yields a live Python call, resumes once, and restores 
     await f.client.prompt("run the script", "steer", "code-initial");
     await f.started("tool-first");
     const started = performance.now();
-    const beforeCorrection = f.events.length;
-    await f.client.prompt("respond now while that call is running", "steer", "code-correction");
-    await waitFor(() => f.events.slice(beforeCorrection).some((event) => event.type === "message_end"
-      && event.message && typeof event.message === "object"
-      && (event.message as Message).role === "assistant"
-      && text(event.message as Message) === "Fixture completed."), "correction acknowledgement");
-    const elapsed = performance.now() - started;
-    expect(elapsed).toBeLessThan(2_000);
-    const yielded = codeResult(f.events, "code-run");
-    expect(yielded.isError).toBe(false);
-    expect(yielded.result.details.status).toBe("running");
-    const cell = yielded.result.details.cell?.id;
-    expect(cell).toBeTruthy();
+    await f.client.prompt("first queued correction", "steer", "code-correction-1");
+    await f.client.prompt("second queued correction", "steer", "code-correction-2");
+    expect(f.marker("request-2-started")).toBe(false);
     expect(f.marker("tool-first-completed")).toBe(false);
-    expect((await f.client.getState()).isStreaming).toBe(true);
-    expect(f.events.filter((event) => event.type === "agent_settled")).toHaveLength(0);
     expect(f.marker("tool-second-started")).toBe(false);
-    expect((await f.messages()).filter((message) => message.role === "user" &&
-      text(message) === "respond now while that call is running")).toHaveLength(1);
+    expect((await f.client.getState()).isStreaming).toBe(true);
+    expect((await f.client.getQueue()).messages.map(item => item.message)).toEqual([
+      "first queued correction", "second queued correction",
+    ]);
 
     await f.release("tool-first");
-    await waitFor(() => f.marker("tool-first-completed"), "original call completion");
     await f.settled();
-    const finishedMessage = (await f.messages()).find((message) => message.toolCallId === "code-run");
-    expect(finishedMessage?.nestedCalls?.calls).toEqual([
+    expect(f.marker("request-1-aborted")).toBe(false);
+    expect(f.marker("tool-second-completed")).toBe(true);
+    const elapsed = performance.now() - started;
+    const finished = codeResult(f.events, "code-run");
+    expect(finished.isError).toBe(false);
+    expect(finished.result.details.status).toBe("ok");
+    expect(finished.result.content[0]?.text).toContain("completed first");
+    expect(finished.result.content[0]?.text).toContain("completed second");
+    expect(finished.result.content[0]?.text).toContain("41");
+    const history = await f.messages();
+    const savedResult = history.find((message) => message.toolCallId === "code-run")!;
+    expect(savedResult.nestedCalls?.calls).toEqual([
       expect.objectContaining({ name: "write", status: "ok", arguments: { path: "first", content: "written once" } }),
+      expect.objectContaining({ name: "read", status: "ok", arguments: { path: "second" } }),
     ]);
-    expect(text(finishedMessage!)).toContain("[paused]");
-    const completions = f.events.filter((event) => event.type === "entry_appended"
-      && event.entry && typeof event.entry === "object"
-      && (event.entry as { type?: string }).type === "tool_completion");
-    expect(completions).toHaveLength(1);
-    await nextCode(f.directory, "code-wait", { wait: cell });
-    await f.client.prompt("collect the paused script", "steer", "code-collect");
-    await f.settled();
-    const paused = codeResult(f.events, "code-wait");
-    expect(paused.result.details.status).toBe("ok");
-    expect(paused.result.content[0]?.text).toContain("[historical]");
-    expect(paused.result.details.cell?.id).toBe(cell);
-    expect(f.marker("tool-second-started")).toBe(false);
-    expect(await readFile(path.join(f.directory, "first"), "utf8")).toBe("written once");
-    const collectedMessage = (await f.messages()).find((message) => message.toolCallId === "code-wait");
-    expect(collectedMessage?.nestedCalls).toBeUndefined();
-
-    await nextCode(f.directory, "code-resume", { resume: true });
-    await f.client.prompt("continue the original script", "steer", "code-resume-input");
-    await f.settled();
-    const resumed = codeResult(f.events, "code-resume");
-    expect(resumed.result.details.status).toBe("ok");
-    expect(resumed.result.content[0]?.text).toContain("completed first");
-    expect(resumed.result.content[0]?.text).toContain("completed second");
-    expect(resumed.result.content[0]?.text).toContain("41");
-    expect((await readFile(path.join(f.directory, "calls.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line)))
+    expect(text(savedResult)).not.toContain("queued correction");
+    expect(history.filter(message => message.role === "user").map(text))
+      .toEqual(["run the script", "first queued correction", "second queued correction"]);
+    const contexts = async () => (await readFile(path.join(f.directory, "contexts.jsonl"), "utf8"))
+      .trim().split("\n").map(line => JSON.parse(line) as { request: number; messages: Message[] });
+    const checkProjected = (messages: Message[]) => {
+      const result = messages.find(message => message.toolCallId === "code-run")!;
+      const body = text(result);
+      expect(body).toContain("completed first");
+      expect(body).toContain("completed second");
+      expect(body).toContain("first queued correction");
+      expect(body.indexOf("first queued correction")).toBeLessThan(body.indexOf("second queued correction"));
+      expect(body.match(/first queued correction/g)).toHaveLength(1);
+      expect(body.match(/second queued correction/g)).toHaveLength(1);
+      expect(messages.filter(message => message.role === "user").map(text)).not.toContain("first queued correction");
+      expect(messages.filter(message => message.role === "user").map(text)).not.toContain("second queued correction");
+    };
+    const requests = await contexts();
+    expect(requests).toHaveLength(2);
+    checkProjected(requests[1]!.messages);
+    expect((await f.client.getQueue()).messages).toEqual([]);
+    expect((await readFile(path.join(f.directory, "calls.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line)))
       .toEqual([{ label: "first" }, { label: "second" }]);
 
     await nextCode(f.directory, "code-large", { code: 'print("begin\\n" + "x" * 100000 + "\\nlast")' });
@@ -223,6 +219,7 @@ integrationTest("steering yields a live Python call, resumes once, and restores 
     await f.settled();
     expect(codeResult(f.events, "code-state").result.content[0]!.text).toBe("41\n");
     expect((await readFile(path.join(f.directory, "calls.jsonl"), "utf8")).trim().split("\n")).toHaveLength(2);
-    console.log("Python foreground yield offline latency: " + Math.round(elapsed) + " ms");
+    checkProjected((await contexts()).at(-1)!.messages);
+    console.log("Completed Python boundary steering offline latency: " + Math.round(elapsed) + " ms");
   } finally { await f.cleanup(); }
 }, 45_000);

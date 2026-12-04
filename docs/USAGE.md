@@ -121,7 +121,7 @@ Use `Ctrl+T`, `Shift+Tab`, or `/thinking` to change Pi's reasoning effort. Avail
 
 ## Follow-ups and steering
 
-On PiTTy's managed runtime, `Enter` interrupts the current model request and delivers your correction. A running Python call yields a handle so Pi can respond while its current tool finishes. Completed tool operations are preserved. The script can pause before its next tool call and resume from its saved state.
+On PiTTy's managed runtime, `Enter` queues a correction without interrupting the model request or tool execution. Pi waits for the current tool batch, then includes every queued correction in order in the final tool result sent to the model. If the response contains no tool call, Pi delivers the corrections as ordinary user messages. The saved conversation still shows each user message separately. Running Python scripts finish normally. Use explicit cancellation to stop work.
 
 Follow-up messages keep their queue behavior. During compaction, new messages wait until the saved context is ready. If a slash suggestion is visible, `Enter` accepts that suggestion first. `Alt+Enter` has no action in the main editor and leaves the draft unchanged.
 

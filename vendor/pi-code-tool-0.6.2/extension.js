@@ -306,8 +306,8 @@ export function createPythonExtension(options = {}) {
                 cancel();
             let result;
             try {
-                // Accepted steering releases this wait so a new user request can run.
-                result = await cell.wait(context, context.signal);
+                // Normal steering is queued by Pi; only explicit cancellation stops this wait.
+                result = await cell.wait(context, context.signal, options.yieldOnSteering === true);
             }
             finally {
                 context.signal?.removeEventListener('abort', cancel);
@@ -509,7 +509,7 @@ export function createPythonExtension(options = {}) {
                     if (cell) {
                         if (params.cancel !== undefined)
                             cell.cancel();
-                        const completed = await cell.wait(steering, signal);
+                        const completed = await cell.wait(steering, signal, options.yieldOnSteering === true);
                         if (!completed)
                             return running(cell);
                         result = completed;
@@ -645,7 +645,7 @@ export function createPythonExtension(options = {}) {
                         mount: makeMount?.(),
                         onApproval,
                         maxStdoutBytes: OUTPUT_PREVIEW_BYTES,
-                        shouldYield: () => execution.yieldRequested || (steering.hasPendingUserSteering?.() ?? false),
+                        shouldYield: () => execution.yieldRequested || (options.yieldOnSteering === true && (steering.hasPendingUserSteering?.() ?? false)),
                         onPrint: (text) => {
                             capture.append(text);
                             emit();
@@ -717,7 +717,7 @@ export function createPythonExtension(options = {}) {
                 }, publishCompletion);
                 liveCells.set(cell.id, cell);
                 pendingCellId = cell.id;
-                const result = await cell.wait(steering, signal);
+                const result = await cell.wait(steering, signal, options.yieldOnSteering === true);
                 if (!result)
                     return running(cell);
                 if (pendingCellId === cell.id)

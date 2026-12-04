@@ -136,7 +136,6 @@ export class Agent {
     followUpQueue;
     queueRemovalListeners = new Set();
     userSteeringListeners = new Set();
-    userSteeringController = new AbortController();
     convertToLlm;
     transformContext;
     streamFunction;
@@ -250,13 +249,10 @@ export class Agent {
         return () => this.userSteeringListeners.delete(listener);
     }
     notifyUserSteering() {
-        this.userSteeringController.abort();
         for (const listener of this.userSteeringListeners)
             listener();
     }
     drainSteering() {
-        // Reset before removal listeners: one may accept new input while the selected messages leave.
-        this.userSteeringController = new AbortController();
         return this.steeringQueue.drain();
     }
     /** Queue a message to run only after the agent would otherwise stop. */
@@ -289,7 +285,6 @@ export class Agent {
     }
     /** Remove all queued steering messages. */
     clearSteeringQueue() {
-        this.userSteeringController = new AbortController();
         this.steeringQueue.clear();
     }
     /** Remove all queued follow-up messages. */
@@ -445,7 +440,6 @@ export class Agent {
                 return this.drainSteering();
             },
             getFollowUpMessages: async () => this.followUpQueue.drain(),
-            getUserSteeringSignal: () => this.userSteeringController.signal,
             hasPendingUserSteering: () => this.hasPendingUserSteering(),
         };
     }

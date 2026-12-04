@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.34
+
+- Deliver all steering corrections in the last completed tool result at the next request boundary, preserving the original session transcript.
+- Remove automatic steering cancellation, skipped-tool errors and automatic Python suspension. Explicit cancellation remains separate.
+- Validate the managed runtime against the actual offline provider request and session restart in release CI.
+
 ## 1.2.33
 
 - Fix severe scrolling stalls with large tool-result images in Kitty-compatible terminals by preparing display-sized images once per preview size instead of repeatedly drawing the full-resolution source.

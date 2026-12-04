@@ -39,7 +39,7 @@ export class CodeCell {
             return result;
         });
     }
-    async wait(context, signal) {
+    async wait(context, signal, yieldOnSteering = false) {
         // The original tool call owns the streaming callback. A later wait has a new id.
         this.foreground = !this.detached;
         let notify = () => { };
@@ -49,12 +49,12 @@ export class CodeCell {
                 resolve(undefined);
             };
         });
-        const unsubscribe = context.onUserSteering?.(() => { this.waitReason = 'steering'; notify(); });
+        const unsubscribe = yieldOnSteering ? context.onUserSteering?.(() => { this.waitReason = 'steering'; notify(); }) : undefined;
         const abort = () => { this.waitReason = 'aborted'; notify(); };
         signal?.addEventListener('abort', abort, { once: true });
         try {
             // Subscribe before checking to avoid losing an input between those steps.
-            if (context.hasPendingUserSteering?.()) {
+            if (yieldOnSteering && context.hasPendingUserSteering?.()) {
                 this.waitReason = 'steering';
                 notify();
             }

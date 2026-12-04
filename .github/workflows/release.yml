@@ -24,6 +24,8 @@ jobs:
           node bin/pitty.mjs --help
           npm run typecheck
           npm run test:unit
+      - name: Verify managed steering delivery
+        run: bash scripts/check-managed-steering.sh
       - name: Resolve release metadata
         id: release_meta
         shell: bash

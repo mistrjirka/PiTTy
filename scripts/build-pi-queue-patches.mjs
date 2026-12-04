@@ -43,6 +43,7 @@ const modules = [
 	["packages/coding-agent/src/core/session-lazy-state.ts", "dist/core/session-lazy-state.js", "session-lazy-state.js"],
 	["packages/coding-agent/src/core/usage-totals.ts", "dist/core/usage-totals.js", "usage-totals.js"],
 	["packages/coding-agent/src/core/agent-session.ts", "dist/core/agent-session.js", "agent-session.js"],
+	["packages/coding-agent/src/core/messages.ts", "dist/core/messages.js", "messages.js"],
 	["packages/coding-agent/src/core/nested-tool-calls.ts", "dist/core/nested-tool-calls.js", "nested-tool-calls.js"],
 	["packages/coding-agent/src/core/queued-input.ts", "dist/core/queued-input.js", "queued-input.js"],
 	["packages/coding-agent/src/modes/rpc/rpc-mode.ts", "dist/modes/rpc/rpc-mode.js", "rpc-mode.js"],
