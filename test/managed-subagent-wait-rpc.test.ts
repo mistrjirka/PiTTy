@@ -52,13 +52,18 @@ async function records<T>(file: string): Promise<T[]> {
   return (await readFile(file, "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as T);
 }
 
-async function fixture(options: { codeChild?: boolean } = {}) {
+async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boolean } = {}) {
   if (!executable || !existsSync(executable) || !subagentExtension || !existsSync(subagentExtension)) {
     throw new Error("PITTY_TEST_MANAGED_RUNTIME and PITTY_TEST_SUBAGENT_EXTENSION must point to existing implementations.");
   }
   const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-subagent-wait-"));
   const runtimeRoot = path.dirname(path.dirname(executable));
-  const codeExtension = path.join(path.dirname(runtimeRoot), "pi-code-tool", "dist", "pi", "extension.js");
+  const defaultCodeExtension = path.join(path.dirname(runtimeRoot), "pi-code-tool", "dist", "pi", "extension.js");
+  const codeExtension = options.yieldCodeOnSteering ? path.join(directory, "yield-code.mjs") : defaultCodeExtension;
+  if (options.yieldCodeOnSteering) {
+    await writeFile(codeExtension, "import { createPythonExtension } from " + JSON.stringify(pathToFileURL(defaultCodeExtension).href)
+      + ";\nexport default createPythonExtension({ autoApprove: true, yieldOnSteering: true });\n");
+  }
   const agentDirectory = path.join(directory, "agent");
   const binDirectory = path.join(directory, "bin");
   const tempDirectory = path.join(directory, "tmp");
@@ -111,6 +116,7 @@ async function fixture(options: { codeChild?: boolean } = {}) {
       PITTY_SUBAGENT_TEST_PROVIDER: provider,
       PITTY_SUBAGENT_TEST_CODE_EXTENSION: codeExtension,
       PITTY_SUBAGENT_CODE_CHILD: options.codeChild ? "1" : "",
+      PITTY_SUBAGENT_YIELD_CODE: options.yieldCodeOnSteering ? "1" : "",
       PITTY_DISABLE_FORK_CODE_TOOL: "1",
     },
     requestTimeoutMs: 15_000,
@@ -184,10 +190,15 @@ integrationTest("accepted input releases a real agent_wait while its original ch
     expect((await f.messages()).filter((message) => message.role === "user" && text(message) === userText)).toHaveLength(1);
     expect((await f.messages()).filter((message) => message.role === "assistant" && text(message) === "Parent received the input")).toHaveLength(1);
     const contexts = await records<Message[]>(path.join(f.directory, "parent-contexts.jsonl"));
-    const received = contexts.find((messages) => messages.some((message) => message.role === "user" && text(message) === userText));
+    const received = contexts.find((messages) => messages.some((message) =>
+      message.role === "toolResult" && message.toolCallId === "fixture-wait-1"
+      && text(message).includes("[Queued user instruction from Pi input, not tool output]")
+      && text(message).includes(userText)));
     expect(received).toBeDefined();
-    expect(received?.some((message) => message.role === "toolResult" && message.toolCallId === "fixture-wait-1"
-      && text(message).includes("new user input arrived"))).toBe(true);
+    const result = received?.find((message) => message.role === "toolResult" && message.toolCallId === "fixture-wait-1");
+    expect(result && text(result)).toContain("new user input arrived");
+    expect(result && text(result)).toContain("[End queued user instruction]");
+    expect(received?.filter((message) => message.role === "user" && text(message) === userText)).toEqual([]);
     const accepted = await records<{ messageId: string; mode: string }>(path.join(f.directory, "accepted-inputs.jsonl"));
     expect(accepted.filter((event) => event.messageId === "accepted-steer")).toHaveLength(1);
     expect(accepted.some((event) => event.messageId === "handled" || event.messageId === "")).toBe(false);
@@ -255,7 +266,7 @@ integrationTest("accepted follow-up releases a real agent_wait without stopping 
 }, 60_000);
 
 integrationTest("a steered child stays alive until its detached write is saved and reported", async () => {
-  const f = await fixture({ codeChild: true });
+  const f = await fixture({ codeChild: true, yieldCodeOnSteering: true });
   try {
     await f.client.prompt("Spawn the child that writes a file", "steer", "code-child-start");
     await f.started("fixture-wait-1");
@@ -314,5 +325,42 @@ integrationTest("a steered child stays alive until its detached write is saved a
       .map((messages) => messages.map((message) => ({ role: message.role, toolCallId: message.toolCallId, text: text(message).slice(0, 1200) })));
     throw new Error(String(error) + "\n" + JSON.stringify({ childContexts,
       parentTools: f.events.filter((event) => event.type === "tool_execution_end") }).slice(0, 12000), { cause: error });
+  } finally { await f.cleanup(); }
+}, 60_000);
+
+integrationTest("default child steering waits for its original Python tool result", async () => {
+  const f = await fixture({ codeChild: true });
+  try {
+    await f.client.prompt("Spawn the child that writes a file", "steer", "code-child-start");
+    await f.started("fixture-wait-1");
+    await waitFor(() => existsSync(path.join(f.directory, "child-host-started")), "child host call");
+    const child = JSON.parse(await readFile(path.join(f.directory, "child-started.json"), "utf8")) as {
+      pid: number; agentId: string;
+    };
+    const statusPath = f.ended("fixture-spawn-1")[0]?.result?.details?.statusPath;
+    expect(statusPath).toBeTruthy();
+    const correction = "Acknowledge this correction after the original write.";
+    await writeFile(path.join(f.directory, "next-action.json"), JSON.stringify({
+      type: "toolCall", id: "steer-child", name: "agent_send",
+      arguments: { to: child.agentId, message: correction },
+    }));
+    await f.client.prompt("Send that correction to the child", "steer", "correct-code-child");
+    await waitFor(() => f.ended("steer-child").length === 1, "child input queued");
+    await f.settled();
+    expect(processAlive(child.pid)).toBe(true);
+    expect(existsSync(path.join(f.directory, "child-host-completed"))).toBe(false);
+    expect(existsSync(path.join(f.directory, "child-correction-answered"))).toBe(false);
+    await writeFile(path.join(f.directory, "child-release"), "");
+    await waitFor(() => existsSync(path.join(f.directory, "child-correction-answered")), "child acknowledgement");
+    await waitFor(async () => JSON.parse(await readFile(statusPath!, "utf8")).state === "completed", "child settlement");
+    await waitFor(() => !processAlive(child.pid), "child process cleanup");
+    expect(await readFile(path.join(f.directory, "late-edit.txt"), "utf8")).toBe("written exactly once");
+    const contexts = await records<Message[]>(path.join(f.directory, "child-contexts.jsonl"));
+    expect(contexts).toHaveLength(2);
+    const result = contexts[1]?.find((message) => message.role === "toolResult" && message.toolCallId === "child-code");
+    expect(result && text(result)).toContain("Wrote late-edit.txt");
+    expect(result && text(result)).toContain(correction);
+    expect(result && text(result)).toContain("[Queued user instruction from Pi input, not tool output]");
+    expect(await records(path.join(f.directory, "child-launches.jsonl"))).toEqual([child]);
   } finally { await f.cleanup(); }
 }, 60_000);

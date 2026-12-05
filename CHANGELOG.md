@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.35
+
+- Update the managed Pi base to upstream 1.8.0. Preserve non-interrupting tool-result steering, editable pending inputs, session recovery, cache controls and Python checkpoints.
+
 ## 1.2.34
 
 - Deliver all steering corrections in the last completed tool result at the next request boundary, preserving the original session transcript.

@@ -9,6 +9,7 @@ if (!directory) throw new Error("PITTY_SUBAGENT_FIXTURE_DIR is required.");
 const childId = process.env.PI_SUBAGENT_AGENT_ID;
 const child = Boolean(childId);
 const codeChild = process.env.PITTY_SUBAGENT_CODE_CHILD === "1";
+const yieldCode = process.env.PITTY_SUBAGENT_YIELD_CODE === "1";
 
 function text(message) {
   return typeof message.content === "string" ? message.content
@@ -58,7 +59,8 @@ export default function (pi) {
       let call;
       if (child && codeChild && childStage++ === 0) {
         call = { type: "toolCall", id: "child-code", name: "code", arguments: {
-          code: 'written = write("late-edit.txt", "written exactly once")\nread("must-not-run.txt")\nprint(written)',
+          code: 'written = write("late-edit.txt", "written exactly once")' +
+            (yieldCode ? '\nread("must-not-run.txt")' : '') + '\nprint(written)',
         } };
       } else if (!child && parentStage === 0) {
         parentStage++;
