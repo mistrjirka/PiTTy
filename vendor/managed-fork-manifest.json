@@ -168,7 +168,7 @@
   "codeTool": {
     "version": "0.6.2",
     "originalExtensionSha256": "7b19b6f7eb57b08895cb796921293ea57aee0adaa3639b67d867305c89026018",
-    "forkCommit": "6a115a101155135d8f85e834d73bec72eac5dcb7",
+    "forkCommit": "050efc40ad59c8b7d292b1de3530a3fc6ad4a30c",
     "forkRepository": "https://github.com/mistrjirka/pi-code-tool",
     "modules": [
       {
@@ -253,7 +253,7 @@
     "vendor/pi-code-tool-0.6.2/runtime.js": "572e942ee23f769509263d8a2dbea986779247955c274220ef3db5e3bf2abf54",
     "vendor/pi-code-tool-0.6.2/legacy.js": "e4d82888e5bf1a5b66aa7731027cfdac50f5f80c8b935033dff5a00d1e13013b",
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
-    "vendor/pi-code-tool-0.6.2/execution.js": "f96ded8a0a1762eafec1f57fe74faeec8a6e43fa3fe1d1659fc8d964e64f73dc",
+    "vendor/pi-code-tool-0.6.2/execution.js": "6944a6b5fc9ceb7695ddcbd2f88cb685bec0f2bba24d0e2574f2931d05703cb4",
     "vendor/pi-1.8.0/session-manager.js": "d35112dbc074cdf44a6b13aacb627c2e27ccf901822b56a6da3eee30755fac5c",
     "vendor/pi-1.8.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
     "vendor/pi-1.8.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",

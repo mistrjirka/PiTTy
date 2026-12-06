@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.36
+
+- Fix explicit cancellation of a foreground Python cell: let the cancelled nested tool finish cleanup and return its actual error instead of prematurely reporting a running cell.
+- Preserve normal non-interrupting steering and bounded cancellation of unresponsive host calls.
+
 ## 1.2.35
 
 - Update the managed Pi base to upstream 1.8.0. Preserve non-interrupting tool-result steering, editable pending inputs, session recovery, cache controls and Python checkpoints.
