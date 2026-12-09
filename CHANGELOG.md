@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.37
+
+- Make Markdown file and folder links actionable: resolve paths relative to the project, open local folders or reveal files, and copy paths over SSH or in headless terminals.
+- Ctrl-click copies web or file destinations. Failed opens show the full destination instead of silently doing nothing.
+
 ## 1.2.36
 
 - Fix explicit cancellation of a foreground Python cell: let the cancelled nested tool finish cleanup and return its actual error instead of prematurely reporting a running cell.

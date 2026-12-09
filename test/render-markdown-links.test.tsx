@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { MarkdownRenderable } from "@opentui/core";
-import { createMarkdownLinkProps, webLink } from "../src/ui/markdown-links.ts";
+import { createMarkdownLinkProps, MarkdownLinkContext, webLink } from "../src/ui/markdown-links.ts";
 import { MessageView } from "../src/ui/message.tsx";
 import { getMarkdownStyle } from "../src/ui/theme.ts";
 import { mount } from "./render-helpers/mount.tsx";
@@ -30,18 +32,25 @@ test("wrapped link fragments open the original complete URL", async () => {
 	expect(setup.renderer.getSelection()?.getSelectedText()).toBeTruthy();
 });
 
-test("named Markdown link resolves to its URL and nonweb schemes cannot launch", async () => {
+test("named web and file links retain original targets and unsupported schemes cannot launch", async () => {
 	const url = "https://example.com/full/path?q=hello%20world";
+	const local = pathToFileURL(path.resolve("screenshots", "image.png")).href;
 	let markdown: MarkdownRenderable | undefined;
 	const opened: string[] = [];
 	const links = createMarkdownLinkProps(() => markdown, (value) => opened.push(value));
 	const setup = await mount(() => <markdown {...links} ref={value => { markdown = value; }}
-		content={`[Open this](${url})\n\n[Local](file:///etc/passwd)`} syntaxStyle={getMarkdownStyle()} conceal />, 32, 12);
+		content={`[Open this](${url})\n\n[Local](${local})\n\n[Folder](./my%20screenshots)\n\n[Unsafe](javascript:alert)`} syntaxStyle={getMarkdownStyle()} conceal />, 32, 12);
 	const lines = setup.captureCharFrame().split("\n");
 	const y = lines.findIndex(line => line.includes("Open this"));
 	expect(y).toBeGreaterThanOrEqual(0);
 	await setup.mockMouse.click(lines[y]!.indexOf("Open this"), y);
-	expect(opened).toEqual([url]);
+	const localRow = lines.findIndex(line => line.includes("Local"));
+	const folderRow = lines.findIndex(line => line.includes("Folder"));
+	expect(localRow).toBeGreaterThanOrEqual(0);
+	expect(folderRow).toBeGreaterThanOrEqual(0);
+	await setup.mockMouse.click(lines[localRow]!.indexOf("Local"), localRow);
+	await setup.mockMouse.click(lines[folderRow]!.indexOf("Folder"), folderRow);
+	expect(opened).toEqual([url, local, "./my%20screenshots"]);
 	expect(webLink("file:///etc/passwd")).toBeUndefined();
 	expect(webLink("javascript:alert(1)")).toBeUndefined();
 	expect(webLink("https://example.com/\nother")).toBeUndefined();
@@ -62,4 +71,41 @@ test("completed assistant messages retain full targets across wrapped rows", asy
 		expect(row).toBeGreaterThanOrEqual(0);
 		expect(markdown.targetAt(lines[row]!.indexOf(fragment), row)).toBe(url);
 	}
+});
+
+test("Ctrl-click copies a named destination and Shift-click remains selection", async () => {
+	let markdown: MarkdownRenderable | undefined;
+	const clicked: Array<[string, boolean]> = [];
+	const links = createMarkdownLinkProps(() => markdown, (value, copyOnly) => clicked.push([value, copyOnly]));
+	const setup = await mount(() => <markdown {...links} ref={value => { markdown = value; }}
+		content="[Screenshots](./screenshots)" syntaxStyle={getMarkdownStyle()} conceal />, 32, 12);
+	const lines = setup.captureCharFrame().split("\n");
+	const y = lines.findIndex(line => line.includes("Screenshots"));
+	const x = lines[y]!.indexOf("Screenshots");
+	await setup.mockMouse.click(x, y, 0, { modifiers: { ctrl: true } });
+	await setup.mockMouse.click(x, y, 0, { modifiers: { shift: true } });
+	expect(clicked).toEqual([["./screenshots", true]]);
+});
+
+test("assistant Markdown receives the app link context and copies an absolute path", async () => {
+	const cwd = path.resolve("different", "working-dir");
+	const copied: string[] = [];
+	const notices: string[] = [];
+	const setup = await mount(() => (
+		<MarkdownLinkContext.Provider value={{
+			cwd, copy: value => { copied.push(value); return true; },
+			notify: message => { notices.push(message); },
+		}}>
+			<MessageView item={{
+				kind: "assistant", id: "folder-link", text: "[Screenshots](./my%20screenshots)", thinking: "", timestamp: 1, status: "done",
+			}} showThinking toolExpanded={false} />
+		</MarkdownLinkContext.Provider>
+	), 42, 14);
+	const lines = setup.captureCharFrame().split("\n");
+	const y = lines.findIndex(line => line.includes("Screenshots"));
+	expect(y).toBeGreaterThanOrEqual(0);
+	await setup.mockMouse.click(lines[y]!.indexOf("Screenshots"), y, 0, { modifiers: { ctrl: true } });
+	const destination = path.join(cwd, "my screenshots");
+	expect(copied).toEqual([destination]);
+	expect(notices[0]).toContain(destination);
 });

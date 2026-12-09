@@ -1,62 +1,52 @@
 /** Resolve clicks against the original Markdown span, not the wrapped terminal row. */
-import { spawn } from "node:child_process";
 import { type MarkdownInlineHook, type MarkdownRenderable, type MouseEvent } from "@opentui/core";
+import { createContext, useContext } from "solid-js";
+import { activateMarkdownLink, resolveMarkdownLink, type MarkdownLinkActions } from "./markdown-link-action.ts";
 
-export function webLink(raw: string): string | undefined {
-	if (/[\x00-\x20\x7f]/.test(raw)) return undefined;
-	try {
-		const url = new URL(raw);
-		if ((url.protocol === "https:" || url.protocol === "http:") &&
-			url.hostname && !url.username && !url.password) return raw;
-	} catch { /* Not a web URL. */ }
-	return undefined;
-}
+export { webLink } from "./markdown-link-action.ts";
+export const MarkdownLinkContext = createContext<MarkdownLinkActions>();
 
 export const markdownLinkTargets: MarkdownInlineHook = (spans) =>
 	spans.map((span) => {
-		const url = span.link && webLink(span.link.url);
-		return url ? { ...span, target: url } : span;
+		const raw = span.link?.url;
+		return raw && resolveMarkdownLink(raw, process.cwd()) ? { ...span, target: raw } : span;
 	});
 
-/** Only called following a user click. Never pass Markdown content to a shell. */
-function openWebLink(url: string): void {
-	const command = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
-	const child = spawn(command, [url], { detached: true, stdio: "ignore", shell: false });
-	child.once("error", () => { /* Terminal-native link opening remains available. */ });
-	child.unref();
-}
-
 /**
- * Keep the normal text-selection path. A drag, modifier-selection or click
- * outside the original link never opens a browser.
+ * Keep the normal text-selection path. A drag, shift/alt selection or click
+ * outside the original link never opens a destination. Ctrl-click copies.
  */
 export function createMarkdownLinkProps(
 	markdown: () => MarkdownRenderable | undefined,
-	open: (url: string) => void = openWebLink,
+	open?: (url: string, copyOnly: boolean) => void,
 ) {
-	let pressed: { x: number; y: number; url: string } | undefined;
+	const actions = useContext(MarkdownLinkContext);
+	const activate = open ?? ((raw: string, copyOnly: boolean) => {
+		if (actions) void activateMarkdownLink(raw, copyOnly, actions);
+	});
+	let pressed: { x: number; y: number; url: string; copyOnly: boolean } | undefined;
 	const target = (event: MouseEvent) => {
 		const raw = markdown()?.targetAt(event.x, event.y);
-		return raw ? webLink(raw) : undefined;
+		return raw && resolveMarkdownLink(raw, actions?.cwd ?? process.cwd()) ? raw : undefined;
 	};
 	return {
 		inlineHook: markdownLinkTargets,
-		// Only blocks which can contain web links or Markdown references need
-		// the host-side span hook; leave ordinary prose on the native fast path.
+		// Keep ordinary prose on the native fast path.
 		inlineHookFilter: ["http", "HTTP", "[", "<"],
 		onMouseDown(event: MouseEvent) {
 			pressed = undefined;
 			if (event.button !== 0 || event.modifiers.shift || event.modifiers.alt) return;
 			const url = target(event);
-			if (url) pressed = { x: event.x, y: event.y, url };
+			if (url) pressed = { x: event.x, y: event.y, url, copyOnly: Boolean(event.modifiers.ctrl) };
 		},
 		onMouseDrag() { pressed = undefined; },
 		onMouseUp(event: MouseEvent) {
 			const start = pressed;
 			pressed = undefined;
 			if (!start || event.button !== 0 || event.modifiers.shift || event.modifiers.alt ||
-				event.x !== start.x || event.y !== start.y || target(event) !== start.url) return;
-			open(start.url);
+				event.x !== start.x || event.y !== start.y || target(event) !== start.url ||
+				Boolean(event.modifiers.ctrl) !== start.copyOnly) return;
+			activate(start.url, start.copyOnly);
 			event.stopPropagation();
 		},
 	};

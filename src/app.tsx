@@ -1,6 +1,7 @@
 import { createAppSignals } from "./state/app-signals.ts";
 import { createAppControllerGraph } from "./tabs/app-controller-graph.ts";
 import { AppScreen } from "./ui/app-screen.tsx";
+import { MarkdownLinkContext } from "./ui/markdown-links.ts";
 
 export { appendNotificationHistory } from "./state/notification-history.ts";
 export type {
@@ -68,5 +69,13 @@ export function App(props: AppOptions) {
 		conversation,
 		claudeLaunchEnv,
 	});
-	return <AppScreen {...screenPorts} />;
+	return (
+		<MarkdownLinkContext.Provider value={{
+			cwd: props.cwd,
+			copy: (text) => renderer.copyToClipboardOSC52(text),
+			notify: screenPorts.extras.toast,
+		}}>
+			<AppScreen {...screenPorts} />
+		</MarkdownLinkContext.Provider>
+	);
 }
