@@ -70,7 +70,7 @@ export function createFooterModel(ports: FooterModelPorts): FooterModel {
 		const accountLabel = ports.claudeUsage()?.accountLabel;
 		if (accountLabel) return accountLabel;
 		// Only attribute a cswap alias when the actual tab's launch directory maps
-		// to that account. A saved preference applies to NEW tabs, not this one.
+		// to that account. The saved preference alone does not prove this tab switched.
 		const dir = ports.activeRuntime().client.getClaudeConfigDir();
 		const snapshot = ports.cswapSnapshot();
 		if (!dir || !snapshot) return undefined;

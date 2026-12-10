@@ -14,7 +14,7 @@ export function ClaudeAccountSelector(props: {
 }) {
   let select: SelectRenderable | undefined;
   const choices = createMemo(() => [
-    { name: "Automatic (launcher profile)", description: "Use the launch environment for new tabs", value: "auto" },
+    { name: "Automatic (launcher profile)", description: "Use the launch environment", value: "auto" },
     ...props.accounts.map((account) => ({
       name: `${account.label} (slot ${account.number})`,
       description: account.usage?.limits.map((limit) => `${limit.label} ${limit.percent === null ? "?" : Math.round(limit.percent)}%`).join(" · ") || account.usageStatus,
@@ -32,7 +32,7 @@ export function ClaudeAccountSelector(props: {
     if (next === "auto" || props.accounts.some((a) => a.number === next)) props.onSelect(next);
   };
   return (
-    <DialogFrame title="Claude account for new tabs" summary="cswap" width="normal" closeLabel="esc ‹ settings" zIndex={160} onClose={props.onCancel}>
+    <DialogFrame title="Claude account" summary="cswap" width="normal" closeLabel="esc ‹ settings" zIndex={160} onClose={props.onCancel}>
       <select ref={(value) => { select = value; }} focused height={Math.min(12, Math.max(5, choices().length * 2))}
         options={choices()} selectedIndex={0}
         backgroundColor={colors.panelRaised} focusedBackgroundColor={colors.panelRaised}
@@ -49,7 +49,7 @@ export function ClaudeAccountSelector(props: {
         }}
       />
       <text fg={colors.text}>Current tab: {props.currentAccountLabel ?? props.accounts.find((a) => a.number === props.effectiveSlot)?.label ?? "Unknown"}</text>
-      <text fg={colors.muted}>New tabs: {props.selection === "auto" ? "Automatic" : props.accounts.find((a) => a.number === props.selection)?.label ?? "Unknown"}. Existing tabs keep their account.</text>
+      <text fg={colors.muted}>Selected: {props.selection === "auto" ? "Automatic" : props.accounts.find((a) => a.number === props.selection)?.label ?? "Unknown"}. Applies to this tab and new tabs.</text>
     </DialogFrame>
   );
 }

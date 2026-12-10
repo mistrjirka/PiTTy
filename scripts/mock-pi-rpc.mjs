@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { createInterface } from "node:readline";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 const restartFailureFile = process.env.MOCK_RESTART_FAILURE_FILE;
 if (restartFailureFile) {
@@ -137,6 +139,7 @@ rl.on("line", async (line) => {
     case "get_messages": response({ messages: history }); break;
     case "get_fork_messages": response({ messages: [] }); break;
     case "get_session_stats": response(stats); break;
+    case "mock_get_environment": response({ claudeConfigDir: process.env.CLAUDE_CONFIG_DIR ?? null }); break;
     case "cycle_model": response({ model: state.model, thinkingLevel: state.thinkingLevel, isScoped: false }); break;
     case "get_available_models": response({ models: [state.model] }); break;
     case "set_model":
@@ -170,6 +173,14 @@ rl.on("line", async (line) => {
         send({ type: "compaction_end" });
       }
       if (command.type === "prompt" && dropPromptAfterCompaction) break;
+      // pi-doppelclaude's account command: report the directory later spawns use.
+      if (command.type === "prompt" && command.message.startsWith("/claude-account ")) {
+        const target = command.message.slice("/claude-account ".length);
+        const statusText = target === "default" ? path.join(os.homedir(), ".claude") : target;
+        send({ type: "extension_ui_request", id: `status-${command.id}`, method: "setStatus", statusKey: "doppelclaude.account.v1", statusText });
+        response({ disposition: "handled" });
+        break;
+      }
       response();
       const text = typeof command.message === "string" ? command.message : "";
       send({ type: "agent_start" });

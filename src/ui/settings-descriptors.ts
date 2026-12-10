@@ -116,7 +116,7 @@ export function buildSettingsDescriptors(
 			? [
 					{
 						id: "claude-account",
-						label: "Claude account for new tabs",
+						label: "Claude account",
 						summary: () => {
 							const choice = ports.claudeAccountChoice?.() ?? "auto";
 							return choice === "auto" ? "Automatic" : ports.cswapSnapshot()?.accounts.find((account) => account.number === choice)?.label ?? "Unavailable";

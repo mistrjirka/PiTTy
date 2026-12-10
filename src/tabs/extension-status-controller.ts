@@ -1,4 +1,4 @@
-import { parseProviderUsageSnapshot, PROVIDER_USAGE_STATUS_KEY, type ProviderUsageSnapshot } from "../integrations/provider-usage.ts";
+import { CLAUDE_ACCOUNT_STATUS_KEY, parseProviderUsageSnapshot, PROVIDER_USAGE_STATUS_KEY, type ProviderUsageSnapshot } from "../integrations/provider-usage.ts";
 import type { RpcExtensionUIRequest } from "../types.ts";
 import {
   BG_STATUS_KEY, parseBackgroundSnapshot, type BackgroundSnapshot,
@@ -24,6 +24,11 @@ export class ExtensionStatusController {
   /** Return true only if the status is fully handled. Footer status must still be routed. */
   handle(event: RpcExtensionUIRequest, runtime: ExtensionStatusRuntime): boolean {
     if (event.method !== "setStatus") return false;
+    // The RPC client records the directory itself; the footer label only has to re-render.
+    if (event.statusKey === CLAUDE_ACCOUNT_STATUS_KEY) {
+      this.onChange(runtime);
+      return true;
+    }
     if (event.statusKey === PROVIDER_USAGE_STATUS_KEY) {
       const snapshot = parseProviderUsageSnapshot(event.statusText);
       if (snapshot && (!snapshot.sessionId || !runtime.sessionState?.sessionId || snapshot.sessionId === runtime.sessionState.sessionId)) {

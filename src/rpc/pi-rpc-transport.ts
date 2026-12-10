@@ -1,6 +1,9 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { CLAUDE_ACCOUNT_STATUS_KEY } from "../integrations/provider-usage.ts";
 import {
 	type DiagnosticLogger,
 	summarizePiArgs,
@@ -79,6 +82,10 @@ export abstract class PiRpcTransport extends EventEmitter {
 
 	private startupArgs: string[];
 
+	/** Set when doppelclaude reports its account. It wins over the launch environment, so a
+	 *  `/claude-account` switch survives a restart of this Pi process. */
+	private reportedClaudeConfigDir: string | undefined;
+
 	constructor(protected readonly options: PiRpcClientOptions) {
 		super();
 		this.startupArgs = [...(options.args ?? [])];
@@ -88,7 +95,17 @@ export abstract class PiRpcTransport extends EventEmitter {
 		return this.child?.pid;
 	}
 
+	/** `~/.claude` is Claude Code's default only while CLAUDE_CONFIG_DIR is unset: set to it,
+	 *  Claude Code reads `~/.claude/.claude.json` instead of `~/.claude.json`. */
+	private applyReportedClaudeAccount(env: NodeJS.ProcessEnv): void {
+		const dir = this.reportedClaudeConfigDir;
+		if (!dir) return;
+		if (dir === path.join(os.homedir(), ".claude")) delete env.CLAUDE_CONFIG_DIR;
+		else env.CLAUDE_CONFIG_DIR = dir;
+	}
+
 	getClaudeConfigDir(): string | undefined {
+		if (this.reportedClaudeConfigDir) return this.reportedClaudeConfigDir;
 		if (process.platform !== "linux" || !this.child?.pid)
 			return (
 				this.options.env?.CLAUDE_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR
@@ -154,17 +171,19 @@ export abstract class PiRpcTransport extends EventEmitter {
 			args: summarizePiArgs(args),
 			cwd: this.options.cwd,
 		});
+		const childEnv: NodeJS.ProcessEnv = {
+			...process.env,
+			...this.options.env,
+			...childEnvironment,
+			...(displayCommand?.environment ?? {}),
+			...(codeToolLoader && codeToolReplacement
+				? { PITTY_CODE_TOOL_REPLACEMENT: codeToolReplacement }
+				: {}),
+		};
+		this.applyReportedClaudeAccount(childEnv);
 		const child = spawn(executable, args, {
 			cwd: this.options.cwd,
-			env: {
-				...process.env,
-				...this.options.env,
-				...childEnvironment,
-				...(displayCommand?.environment ?? {}),
-				...(codeToolLoader && codeToolReplacement
-					? { PITTY_CODE_TOOL_REPLACEMENT: codeToolReplacement }
-					: {}),
-			},
+			env: childEnv,
 			stdio: ["pipe", "pipe", "pipe"],
 		});
 		this.child = child;
@@ -409,6 +428,14 @@ export abstract class PiRpcTransport extends EventEmitter {
 				}
 				continue;
 			}
+			if (
+				record.type === "extension_ui_request" &&
+				record.method === "setStatus" &&
+				record.statusKey === CLAUDE_ACCOUNT_STATUS_KEY &&
+				typeof record.statusText === "string" &&
+				record.statusText
+			)
+				this.reportedClaudeConfigDir = record.statusText;
 			if (record.type === "compaction_start") {
 				this.compacting = true;
 				this.pausePromptTimeouts();

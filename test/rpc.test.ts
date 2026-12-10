@@ -177,6 +177,24 @@ describe("PiRpcClient", () => {
     expect(events.some((event) => event.type === "agent_settled")).toBe(true);
   });
 
+  test("keeps a doppelclaude account switch across a restart", async () => {
+    const client = new PiRpcClient({ cwd: process.cwd(), executable: path.resolve("scripts/mock-pi-rpc.mjs"), env: { CLAUDE_CONFIG_DIR: "/profiles/home" } });
+    clients.push(client);
+    const childConfigDir = async () => {
+      const probe = client as unknown as { request(command: { type: string }): Promise<{ data: { claudeConfigDir: string | null } }> };
+      return (await probe.request({ type: "mock_get_environment" })).data.claudeConfigDir;
+    };
+    await client.start();
+    await client.prompt("/claude-account /profiles/work");
+    expect(client.getClaudeConfigDir()).toBe("/profiles/work");
+    await client.restart("/tmp/current.jsonl");
+    expect(await childConfigDir()).toBe("/profiles/work");
+    // ~/.claude is Claude Code's default only while CLAUDE_CONFIG_DIR is unset.
+    await client.prompt("/claude-account default");
+    await client.restart("/tmp/current.jsonl");
+    expect(await childConfigDir()).toBeNull();
+  });
+
   test("reports restart failure while allowing explicit recovery", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-rpc-restart-"));
     const client = new PiRpcClient({ cwd: process.cwd(), executable: path.resolve("scripts/mock-pi-rpc.mjs"), env: { MOCK_RESTART_FAILURE_FILE: path.join(directory, "started") } });

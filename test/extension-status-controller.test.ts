@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CLAUDE_ACCOUNT_STATUS_KEY } from "../src/integrations/provider-usage.ts";
 import {
   BG_STATUS_KEY,
 } from "../src/state/background-tasks.ts";
@@ -50,6 +51,12 @@ describe("typed extension status controller", () => {
     expect(controller.handle(status(MCP_STATUS_KEY, undefined), runtime)).toBe(true);
     expect(runtime.mcpStatus).toBeUndefined();
     expect(changed).toHaveLength(2);
+  });
+
+  test("consumes the doppelclaude account status instead of showing it in the footer", () => {
+    const { changed, runtime, controller, status } = fixture();
+    expect(controller.handle(status(CLAUDE_ACCOUNT_STATUS_KEY, "/profiles/work"), runtime)).toBe(true);
+    expect(changed).toEqual(["tab-1"]);
   });
 
   test("retains normal routing of the adapter's footer status", () => {

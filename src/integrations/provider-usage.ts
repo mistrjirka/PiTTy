@@ -59,6 +59,8 @@ export function claudeUsageFromProvider(
 
 
 export const PROVIDER_USAGE_STATUS_KEY = "doppelclaude.usage.v1";
+/** pi-doppelclaude 0.14.27+: the config directory its Claude Code processes use now. */
+export const CLAUDE_ACCOUNT_STATUS_KEY = "doppelclaude.account.v1";
 
 export function parseProviderUsageSnapshot(value: unknown): ProviderUsageSnapshot | undefined {
 	try {

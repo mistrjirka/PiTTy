@@ -15,6 +15,8 @@ import type { SettingsRoute } from "../ui/app-navigation.ts";
 import type { Toast } from "../types.ts";
 import type { ConversationTabRuntime } from "./runtime.ts";
 
+const CLAUDE_ACCOUNT_COMMAND = "claude-account";
+
 export interface ClaudeAccountPorts {
 	activeTabId: Accessor<string>;
 	activeRuntime: () => ConversationTabRuntime;
@@ -30,7 +32,7 @@ export interface ClaudeAccountPorts {
 export interface ClaudeAccountActions {
 	claudeEffectiveSlot: () => number | undefined;
 	applyCswapUsage: (snapshot: CswapSnapshot) => void;
-	chooseClaudeAccount: (choice: ClaudeAccountChoice) => void;
+	chooseClaudeAccount: (choice: ClaudeAccountChoice) => Promise<void>;
 }
 
 export function createClaudeAccountActions(
@@ -67,7 +69,17 @@ export function createClaudeAccountActions(
 			ports.setClaudeHint(account ? "usage unavailable" : undefined);
 		}
 	};
-	const chooseClaudeAccount = (choice: ClaudeAccountChoice) => {
+	/** pi-doppelclaude reports success or failure itself through a notification. */
+	const switchActiveTab = async (configDir: string | undefined): Promise<boolean> => {
+		const { client } = ports.activeRuntime();
+		const commands = await client.getCommands();
+		if (!commands.some((command) => command.name === CLAUDE_ACCOUNT_COMMAND)) return false;
+		// Without a pinned slot the tab follows PiTTy's own environment.
+		const target = configDir ?? (process.env.CLAUDE_CONFIG_DIR || "default");
+		await client.prompt(`/${CLAUDE_ACCOUNT_COMMAND} ${target}`);
+		return true;
+	};
+	const chooseClaudeAccount = async (choice: ClaudeAccountChoice): Promise<void> => {
 		try {
 			const resolved = resolveClaudeLaunchConfig(choice);
 			if (resolved.error) {
@@ -77,8 +89,12 @@ export function createClaudeAccountActions(
 			saveClaudeAccountPreference(choice);
 			ports.setClaudeAccountChoice(choice);
 			ports.setSettingsRoute("root");
+			const switched = await switchActiveTab(resolved.configDir);
+			// When the tab switches, pi-doppelclaude's own notification reports that result.
 			ports.toast(
-				"Claude account selected for new tabs. Existing tabs keep their account.",
+				switched
+					? "Claude account selected for new tabs."
+					: "Claude account selected for new tabs. This tab needs pi-doppelclaude 0.14.27+ to switch.",
 				"info",
 				7000,
 			);

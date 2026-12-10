@@ -103,7 +103,7 @@ pitty-resume -C /path/to/project
 
 **Before cache expiry** defaults to **Compact before expiry**. **Keep cache warm** refreshes a supported cache without compacting. **Off** disables expiry maintenance. Existing explicit cache-warming preferences are preserved. `/autocompact off` also pauses expiry compaction. Pi waits for a safe boundary and defers maintenance while you type. An unsupported method shows its reason.
 
-**Claude account for new tabs** saves the profile used by the next tab or fork. Existing tabs keep their account. The footer reads usage from the active tab's provider query, with a profile-bound fallback for older runtimes. It labels both the 5-hour and weekly windows. `?` means unknown, and failed reads keep the last measurement marked stale with its age. Selecting another account does not relabel the active tab's numbers.
+**Claude account** saves the profile used by the next tab or fork and switches the active tab without a restart. The switch needs pi-doppelclaude 0.14.27 or later and runs between turns. Other open tabs keep their account. The first turn after a switch has no prompt cache. The footer reads usage from the active tab's provider query, with a profile-bound fallback for older runtimes. It labels both the 5-hour and weekly windows. `?` means unknown, and failed reads keep the last measurement marked stale with its age. Selecting another account does not relabel the active tab's numbers.
 
 **Subagent models** lists every `@mistrjirka/pi-subagent` profile. Opening a profile shows its Model and Thinking level. In the Two-model extension mode, Compaction also exposes that extension's Model and Thinking settings. Changes apply to the next compaction or spawned child without a restart.
 

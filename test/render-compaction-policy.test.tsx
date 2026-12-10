@@ -35,7 +35,7 @@ test("an unsupported engine shows its reason and cannot be selected", async () =
   expect(opened).toEqual([]);
 });
 
-test("new-tab account picker names the running account separately from its saved choice", async () => {
+test("account picker names the running account separately from its saved choice", async () => {
   const setup = await mount(() => <ClaudeAccountSelector accounts={[
     { number: 1, label: "work", usageStatus: "ok", usage: { limits: [
       { kind: "session", label: "5h", percent: null, resetAt: null, active: true },
@@ -44,9 +44,8 @@ test("new-tab account picker names the running account separately from its saved
   ]} selection={2} effectiveSlot={2} currentAccountLabel="work"
     onSelect={() => {}} onCancel={() => {}} />);
   const frame = setup.captureCharFrame();
-  expect(frame).toContain("Claude account for new tabs");
+  expect(frame).toContain("Claude account");
   expect(frame).toContain("Current tab: work");
-  expect(frame).toContain("New tabs: home");
-  expect(frame).toContain("Existing tabs keep their account.");
+  expect(frame).toContain("Selected: home");
   expect(frame).toContain("5h ?%");
 });
