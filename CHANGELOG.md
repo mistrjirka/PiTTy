@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.39
+
+- Switch the active tab's Claude account from settings without restarting Pi. PiTTy runs pi-doppelclaude's `/claude-account` command (0.14.27 or later) and keeps the new account if the tab's Pi process restarts. New tabs use the selected account as before.
+
 ## 1.2.38
 
 - Update the managed private Pi runtime to upstream Pi 1.9.0 while retaining PiTTy steering, session history, Python cancellation and side-question patches.
