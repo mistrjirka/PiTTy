@@ -6,6 +6,7 @@ import { assertChatModel, assertClassifierInputSupported, assertClassifierModel,
 import { getAgentDir } from "../config.js";
 import { operationSignal, raceWithAbortSignal } from "../utils/abort.js";
 import { AuthStorage as DefaultAuthStorage } from "./auth-storage.js";
+import { PI_GOOGLE_AI_ULTRA_CLIENT } from "./client-identity.js";
 import { ModelConfig } from "./model-config.js";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.js";
 import { composeModelProvider, configuredRequestAuthStatus, resolveCompatibilityRequestConfig, resolveConfiguredModelHeaders, validateExtensionProvider, } from "./provider-composer.js";
@@ -85,7 +86,10 @@ export class ModelRuntime {
                 ? new FileModelsStore(options.modelsStorePath ?? join(dirname(modelsPath), "models-store.json"))
                 : new InMemoryCodingAgentModelsStore());
         const builtinModelDataGeneratedAt = builtinProviderCatalog.getBuiltinModelDataGeneratedAt();
-        const providers = builtinProviderCatalog.builtinProviders().map((provider) => {
+        const providers = [
+            ...builtinProviderCatalog.builtinProviders(),
+            builtinProviderCatalog.googleAiUltraProvider(PI_GOOGLE_AI_ULTRA_CLIENT),
+        ].map((provider) => {
             if (provider.id === "radius")
                 return provider;
             // OpenRouter narrows the catalog to the models, limits and prices of the user's key.

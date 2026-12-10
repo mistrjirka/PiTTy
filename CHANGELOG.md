@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.38
+
+- Update the managed private Pi runtime to upstream Pi 1.9.0 while retaining PiTTy steering, session history, Python cancellation and side-question patches.
+- Include upstream Google AI Ultra sign-in, improved codemode/MCP tool discovery and ranked llama.cpp model selection.
+
 ## 1.2.37
 
 - Make Markdown file and folder links actionable: resolve paths relative to the project, open local folders or reveal files, and copy paths over SSH or in headless terminals.

@@ -1,165 +1,165 @@
 {
   "schemaVersion": 1,
   "pi": {
-    "version": "1.8.0",
+    "version": "1.9.0",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "a919f04daa735880141487473aee4692e51fb555",
+    "forkCommit": "33e0efb469465272ba584e4020274c163eb5e9c0",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
-        "source": "vendor/pi-1.8.0/session-manager.js",
+        "source": "vendor/pi-1.9.0/session-manager.js",
         "target": "dist/core/session-manager.js",
         "originalSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8"
       },
       {
-        "source": "vendor/pi-1.8.0/session-lazy-state.js",
+        "source": "vendor/pi-1.9.0/session-lazy-state.js",
         "target": "dist/core/session-lazy-state.js",
         "originalSha256": null
       },
       {
-        "source": "vendor/pi-1.8.0/usage-totals.js",
+        "source": "vendor/pi-1.9.0/usage-totals.js",
         "target": "dist/core/usage-totals.js",
         "originalSha256": "bf4f1a74e72ee1b615f9ebb3bc68898de7b622d996136c852266bd13d29f0058"
       },
       {
-        "source": "vendor/pi-1.8.0/agent-session.js",
+        "source": "vendor/pi-1.9.0/agent-session.js",
         "target": "dist/core/agent-session.js",
-        "originalSha256": "6ded6b225eaf0d9e4c33b8df2e7828f62cee45e13f6dee2ea370ef77fee64584"
+        "originalSha256": "1330a11917ee8bcdd1d7af67d42035426259baf9c0988896c4f85da026789960"
       },
       {
-        "source": "vendor/pi-1.8.0/messages.js",
+        "source": "vendor/pi-1.9.0/messages.js",
         "target": "dist/core/messages.js",
         "originalSha256": "47736f10fc5853e140a065b7acef7a9e59d85818b82678150b9a921f9ca0308b"
       },
       {
-        "source": "vendor/pi-1.8.0/nested-tool-calls.js",
+        "source": "vendor/pi-1.9.0/nested-tool-calls.js",
         "target": "dist/core/nested-tool-calls.js",
         "originalSha256": "62a69500b63b1967e350305aa5f6762345ceb397fe5c5e7f6e6ca6c8fc16c034"
       },
       {
-        "source": "vendor/pi-1.8.0/queued-input.js",
+        "source": "vendor/pi-1.9.0/queued-input.js",
         "target": "dist/core/queued-input.js",
         "originalSha256": null
       },
       {
-        "source": "vendor/pi-1.8.0/rpc-mode.js",
+        "source": "vendor/pi-1.9.0/rpc-mode.js",
         "target": "dist/modes/rpc/rpc-mode.js",
         "originalSha256": "ac22c3fc51f351427a575a703706bc72a191271d736fdd213c55a7e4ca50e20e"
       },
       {
-        "source": "vendor/pi-1.8.0/agent.js",
+        "source": "vendor/pi-1.9.0/agent.js",
         "target": "node_modules/@earendil-works/pi-agent-core/dist/agent.js",
         "originalSha256": "f45ae001e2b14fced8ae151f0a00303b5fbdb5fc4b25418d45de6a5546f48a8c"
       },
       {
-        "source": "vendor/pi-1.8.0/agent-loop.js",
+        "source": "vendor/pi-1.9.0/agent-loop.js",
         "target": "node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js",
         "originalSha256": "804c6b15e67f265cb1fe5f09b4e0c7a3fd502e3e5f086ae0378ca6864436b75e"
       },
       {
-        "source": "vendor/pi-1.8.0/agent-session-runtime.js",
+        "source": "vendor/pi-1.9.0/agent-session-runtime.js",
         "target": "dist/core/agent-session-runtime.js",
         "originalSha256": "d80e3db0cb1b9d51f49ea1a0e6409c2608082c2c1973fc5bd8834ff660732107"
       },
       {
-        "source": "vendor/pi-1.8.0/diagnostics-stderr.js",
+        "source": "vendor/pi-1.9.0/diagnostics-stderr.js",
         "target": "dist/modes/diagnostics-stderr.js",
         "originalSha256": "0646251429422cfdc3d0aace7e8f5210f8296f365b648f9dac0c5df154d9c472"
       },
       {
-        "source": "vendor/pi-1.8.0/side-questions.js",
+        "source": "vendor/pi-1.9.0/side-questions.js",
         "target": "dist/core/side-questions.js",
         "originalSha256": null
       },
       {
-        "source": "vendor/pi-1.8.0/cache-compaction.js",
+        "source": "vendor/pi-1.9.0/cache-compaction.js",
         "target": "dist/core/cache-compaction.js",
         "originalSha256": null
       },
       {
-        "source": "vendor/pi-1.8.0/cache-warmer.js",
+        "source": "vendor/pi-1.9.0/cache-warmer.js",
         "target": "dist/core/cache-warmer.js",
         "originalSha256": "ffa689c2bfb3e452fcd59bfdd04daa4acaa0230725efac61ec294f79ad078750"
       },
       {
-        "source": "vendor/pi-1.8.0/provider-usage.js",
+        "source": "vendor/pi-1.9.0/provider-usage.js",
         "target": "dist/core/provider-usage.js",
         "originalSha256": null
       },
       {
-        "source": "vendor/pi-1.8.0/settings-defaults.js",
+        "source": "vendor/pi-1.9.0/settings-defaults.js",
         "target": "dist/core/settings-defaults.js",
-        "originalSha256": "3319cd61f1e52e4aa3d76fdd4a0a65bf90bfeee01c513f48777bec462683356f"
+        "originalSha256": "7f18729ef8814dcbe6da7f021385961d7fe7519ad726a85f068cbd4d0b4f04ab"
       },
       {
-        "source": "vendor/pi-1.8.0/settings-manager.js",
+        "source": "vendor/pi-1.9.0/settings-manager.js",
         "target": "dist/core/settings-manager.js",
         "originalSha256": "de9acadb8e801210a13057fe598208dbe2ffc34f26582156c8ec845a37945f11"
       },
       {
-        "source": "vendor/pi-1.8.0/settings-schema.js",
+        "source": "vendor/pi-1.9.0/settings-schema.js",
         "target": "dist/core/settings-schema.js",
         "originalSha256": "3988ec00169b5fe2806260c998c4e54a4c3784dd01dbbea81baef47ed5ac4c74"
       },
       {
-        "source": "vendor/pi-1.8.0/settings-selector.js",
+        "source": "vendor/pi-1.9.0/settings-selector.js",
         "target": "dist/modes/interactive/components/settings-selector.js",
         "originalSha256": "27691bbfaeef1c1d77d54a367f364f717040ef1efbf033845c6fd9f283374a64"
       },
       {
-        "source": "vendor/pi-1.8.0/status-indicator.js",
+        "source": "vendor/pi-1.9.0/status-indicator.js",
         "target": "dist/modes/interactive/components/status-indicator.js",
         "originalSha256": "bf3ba6649b4018d3c7a795911aa6417cb9399efad56667229ef91450ec60e0d9"
       },
       {
-        "source": "vendor/pi-1.8.0/sdk.js",
+        "source": "vendor/pi-1.9.0/sdk.js",
         "target": "dist/core/sdk.js",
         "originalSha256": "3a7c93000e0f84b4e6c8460dfdc3aab0f823bd6490cc1cf36183e5677feffb18"
       },
       {
-        "source": "vendor/pi-1.8.0/extension-types.js",
+        "source": "vendor/pi-1.9.0/extension-types.js",
         "target": "dist/core/extensions/types.js",
         "originalSha256": "447039081a7808371e07d85bacc719a11eea7b66f291b9949de33ef952a809fc"
       },
       {
-        "source": "vendor/pi-1.8.0/extension-runner.js",
+        "source": "vendor/pi-1.9.0/extension-runner.js",
         "target": "dist/core/extensions/runner.js",
         "originalSha256": "814277a2f35bb22bb950a5b73a61958936f790a2d6c2ad51cf94b6f73252649b"
       },
       {
-        "source": "vendor/pi-1.8.0/model-runtime.js",
+        "source": "vendor/pi-1.9.0/model-runtime.js",
         "target": "dist/core/model-runtime.js",
-        "originalSha256": "0f05531e14ed5309b109a63256e9c9a9a4068d6921cb372b7c8375a93414be58"
+        "originalSha256": "e1fda34a4e82e1062442b7bda82d8cf7d443cbf4a8a05d5d7a1b7bfa3111f0f5"
       },
       {
-        "source": "vendor/pi-1.8.0/model-registry.js",
+        "source": "vendor/pi-1.9.0/model-registry.js",
         "target": "dist/core/model-registry.js",
         "originalSha256": "588fa2d8df563fe0f41c99e54ecad1473cd325937b208cc1c3e103a8a032d0a1"
       },
       {
-        "source": "vendor/pi-1.8.0/provider-composer.js",
+        "source": "vendor/pi-1.9.0/provider-composer.js",
         "target": "dist/core/provider-composer.js",
         "originalSha256": "b12d8250a2cc2b7da2690ba5de590eaed130b260e14875280143f1a60f81aee2"
       },
       {
-        "source": "vendor/pi-1.8.0/ai-models.js",
+        "source": "vendor/pi-1.9.0/ai-models.js",
         "target": "node_modules/@earendil-works/pi-ai/dist/models.js",
         "originalSha256": "9ae4c0e59640369a510d9c88875808db3bf0502719c490848a5f5f0dd5197ee5"
       },
       {
-        "source": "vendor/pi-1.8.0/ai-providers-all.js",
+        "source": "vendor/pi-1.9.0/ai-providers-all.js",
         "target": "node_modules/@earendil-works/pi-ai/dist/providers/all.js",
-        "originalSha256": "659c1eac079ce2bd0f695afa092c3aae16322bd25edb316cb0c2be225fc2badf"
+        "originalSha256": "e1f34813a8a47dd0f56a8cacd33fdb270b38a31bb47d92600f4283e75e382ba7"
       },
       {
-        "source": "vendor/pi-1.8.0/openai-codex-responses.js",
+        "source": "vendor/pi-1.9.0/openai-codex-responses.js",
         "target": "node_modules/@earendil-works/pi-ai/dist/api/openai-codex-responses.js",
         "originalSha256": "8bcfc825f0304c77b2d13c6bbe4502987c75c3e88c53fc87fea07d8f2c6e71ce"
       },
       {
-        "source": "vendor/pi-1.8.0/settings.schema.json",
+        "source": "vendor/pi-1.9.0/settings.schema.json",
         "target": "schemas/settings.schema.json",
-        "originalSha256": "febfb4246c9adfb60795b32a0645c15aae1bf5a26bc5340c80c468e4a7057089"
+        "originalSha256": "3a8e441d447b328b4e371873eb8646e4b41885f25444c8531f426930e0db4fec"
       }
     ],
     "queueProtocolVersion": 1,
@@ -254,37 +254,37 @@
     "vendor/pi-code-tool-0.6.2/legacy.js": "e4d82888e5bf1a5b66aa7731027cfdac50f5f80c8b935033dff5a00d1e13013b",
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
     "vendor/pi-code-tool-0.6.2/execution.js": "6944a6b5fc9ceb7695ddcbd2f88cb685bec0f2bba24d0e2574f2931d05703cb4",
-    "vendor/pi-1.8.0/session-manager.js": "d35112dbc074cdf44a6b13aacb627c2e27ccf901822b56a6da3eee30755fac5c",
-    "vendor/pi-1.8.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
-    "vendor/pi-1.8.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
-    "vendor/pi-1.8.0/agent-session.js": "53d75d3bf7ab7210af48a7e95b92069e721a116acefbafafda5b9fc28241348d",
-    "vendor/pi-1.8.0/messages.js": "bb8cb1a4e504d6ee39297944c7da747d031105acdbf94d3ca0fc7769fb88c9c2",
-    "vendor/pi-1.8.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
-    "vendor/pi-1.8.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
-    "vendor/pi-1.8.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
-    "vendor/pi-1.8.0/agent.js": "059c551888eaa3ccb4e8756e70acd10b05871449a1b424b2534dc153e386bd86",
-    "vendor/pi-1.8.0/agent-loop.js": "2e8258e36e0000ab2720ba9a779f5c3e7e9fbfce868b42e3806123236a9600b3",
-    "vendor/pi-1.8.0/agent-session-runtime.js": "fef446319aa26f34a8a28ecf3dccbe3c8493ca0397d1d0f928505d5a5bdd1e31",
-    "vendor/pi-1.8.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
-    "vendor/pi-1.8.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",
-    "vendor/pi-1.8.0/cache-compaction.js": "1bd61d03aa2cf5b420fc608fa58139af8333228243f0ef3af58183311dc78f26",
-    "vendor/pi-1.8.0/cache-warmer.js": "0d9528b655cd5ee8114cb1b46714bd3a3e64d86b6118bc6991286693852519ef",
-    "vendor/pi-1.8.0/provider-usage.js": "f74d8d8354acb053f4aa277de0527c8acf26ab99f45b5d53dab1629344bd3b96",
-    "vendor/pi-1.8.0/settings-defaults.js": "ba50d34c8fdb360d22eb168fa1b148e056bc1db79bb1119f180e5149aee227a8",
-    "vendor/pi-1.8.0/settings-manager.js": "091b75aba33e0be9fcb656a6ae3a6d12d735ad1ff86ec0f114a26badaf5a477d",
-    "vendor/pi-1.8.0/settings-schema.js": "b2052c78052deddd0a91119a0b997043c6b17006fa75267ecbc9110a7badfbbb",
-    "vendor/pi-1.8.0/settings-selector.js": "c089709c6ea05baf7893a312f0c93dce64372204a891c75e47c0d277cb038ae9",
-    "vendor/pi-1.8.0/status-indicator.js": "0273fa7ca1dc4930e653f145371fa90fe7ea91f1d67aadd5059c61b61b54dbfe",
-    "vendor/pi-1.8.0/sdk.js": "d3a3d66a933aa2aa5b06785101999be5c6a2f5a3cf363b0db9ddd45a75acdfd8",
-    "vendor/pi-1.8.0/extension-types.js": "6ceb3e6ab787d0bd1585051e1c240a90b9c153bcedcc9030f59ccf3f3d595ea1",
-    "vendor/pi-1.8.0/extension-runner.js": "3530b9da944839f3e403085fabc72ac02fd8f298003570821cb14fd84adbf1af",
-    "vendor/pi-1.8.0/model-runtime.js": "35fa86b483c58ee20a9fed201bcb090a970232019bfc9d8ab8e6a8a65a1c56d4",
-    "vendor/pi-1.8.0/model-registry.js": "f06cd9e5c38054ea642652cb0118d2dbb5c0b40688900b6845934b1718b95014",
-    "vendor/pi-1.8.0/provider-composer.js": "17c158a02321b219db11d46e9a3381aeef5e8dd992a97002d2c37bda33e55987",
-    "vendor/pi-1.8.0/ai-models.js": "b0bf54b71973473cc6bb154018cf0dfda4f776b389ec4bc5e973007bc1cb9b58",
-    "vendor/pi-1.8.0/ai-providers-all.js": "f1a69f26d9384744ff032c638721e4d42a949332ba018b0bd200d60566ecb18f",
-    "vendor/pi-1.8.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
-    "vendor/pi-1.8.0/settings.schema.json": "b3534319313dbc181bf21755ed2336ee9e02b5c8bdaeb652823c2d1f59c70793"
+    "vendor/pi-1.9.0/session-manager.js": "d35112dbc074cdf44a6b13aacb627c2e27ccf901822b56a6da3eee30755fac5c",
+    "vendor/pi-1.9.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
+    "vendor/pi-1.9.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
+    "vendor/pi-1.9.0/agent-session.js": "f5061db941c0a84fe299bd04db2c6be720dbc9122c10061ffb97073b092053d8",
+    "vendor/pi-1.9.0/messages.js": "bb8cb1a4e504d6ee39297944c7da747d031105acdbf94d3ca0fc7769fb88c9c2",
+    "vendor/pi-1.9.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
+    "vendor/pi-1.9.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
+    "vendor/pi-1.9.0/rpc-mode.js": "3bd20b4a29e356af449e450c48835837df425c934229993ae3e713e45bd82380",
+    "vendor/pi-1.9.0/agent.js": "059c551888eaa3ccb4e8756e70acd10b05871449a1b424b2534dc153e386bd86",
+    "vendor/pi-1.9.0/agent-loop.js": "2e8258e36e0000ab2720ba9a779f5c3e7e9fbfce868b42e3806123236a9600b3",
+    "vendor/pi-1.9.0/agent-session-runtime.js": "fef446319aa26f34a8a28ecf3dccbe3c8493ca0397d1d0f928505d5a5bdd1e31",
+    "vendor/pi-1.9.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
+    "vendor/pi-1.9.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",
+    "vendor/pi-1.9.0/cache-compaction.js": "1bd61d03aa2cf5b420fc608fa58139af8333228243f0ef3af58183311dc78f26",
+    "vendor/pi-1.9.0/cache-warmer.js": "0d9528b655cd5ee8114cb1b46714bd3a3e64d86b6118bc6991286693852519ef",
+    "vendor/pi-1.9.0/provider-usage.js": "f74d8d8354acb053f4aa277de0527c8acf26ab99f45b5d53dab1629344bd3b96",
+    "vendor/pi-1.9.0/settings-defaults.js": "6b5b2cacff5b3fdf0bd6c44051caeaf4e5c8ba8db0cf9e50d16247b9984ff118",
+    "vendor/pi-1.9.0/settings-manager.js": "091b75aba33e0be9fcb656a6ae3a6d12d735ad1ff86ec0f114a26badaf5a477d",
+    "vendor/pi-1.9.0/settings-schema.js": "b2052c78052deddd0a91119a0b997043c6b17006fa75267ecbc9110a7badfbbb",
+    "vendor/pi-1.9.0/settings-selector.js": "c089709c6ea05baf7893a312f0c93dce64372204a891c75e47c0d277cb038ae9",
+    "vendor/pi-1.9.0/status-indicator.js": "0273fa7ca1dc4930e653f145371fa90fe7ea91f1d67aadd5059c61b61b54dbfe",
+    "vendor/pi-1.9.0/sdk.js": "d3a3d66a933aa2aa5b06785101999be5c6a2f5a3cf363b0db9ddd45a75acdfd8",
+    "vendor/pi-1.9.0/extension-types.js": "6ceb3e6ab787d0bd1585051e1c240a90b9c153bcedcc9030f59ccf3f3d595ea1",
+    "vendor/pi-1.9.0/extension-runner.js": "3530b9da944839f3e403085fabc72ac02fd8f298003570821cb14fd84adbf1af",
+    "vendor/pi-1.9.0/model-runtime.js": "72c8bdce2dbe4872518e54aaa9785ea1bfbb086edf6ab5424af8615f8b9d493b",
+    "vendor/pi-1.9.0/model-registry.js": "f06cd9e5c38054ea642652cb0118d2dbb5c0b40688900b6845934b1718b95014",
+    "vendor/pi-1.9.0/provider-composer.js": "17c158a02321b219db11d46e9a3381aeef5e8dd992a97002d2c37bda33e55987",
+    "vendor/pi-1.9.0/ai-models.js": "b0bf54b71973473cc6bb154018cf0dfda4f776b389ec4bc5e973007bc1cb9b58",
+    "vendor/pi-1.9.0/ai-providers-all.js": "d265d758fa89cb733f851c3b4f0fd10fcc3c612113ebf5d6ff6eacf36fc76d19",
+    "vendor/pi-1.9.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
+    "vendor/pi-1.9.0/settings.schema.json": "88a9631e037d241d71c2d70f47237ae44dd40b2fd03296ac0b0537c7d7e1d522"
   },
   "monty": {
     "version": "1.0.0",

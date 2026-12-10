@@ -13,6 +13,7 @@ import { deepseekProvider } from "./deepseek.js";
 import { fireworksProvider } from "./fireworks.js";
 import { githubCopilotProvider } from "./github-copilot.js";
 import { googleProvider } from "./google.js";
+import { googleAiUltraProvider } from "./google-ai-ultra.js";
 import { googleVertexProvider } from "./google-vertex.js";
 import { groqProvider } from "./groq.js";
 import { huggingfaceProvider } from "./huggingface.js";
@@ -44,7 +45,7 @@ import { xiaomiTokenPlanCnProvider } from "./xiaomi-token-plan-cn.js";
 import { xiaomiTokenPlanSgpProvider } from "./xiaomi-token-plan-sgp.js";
 import { zaiProvider } from "./zai.js";
 import { zaiCodingCnProvider } from "./zai-coding-cn.js";
-export { radiusProvider };
+export { googleAiUltraProvider, radiusProvider };
 /** Typed read of one generated built-in chat model. */
 export function getBuiltinModel(provider, modelId) {
     return MODELS[provider]?.[modelId];
@@ -80,7 +81,10 @@ export function getBuiltinClassifierModels(provider) {
 export function getAllBuiltinModels(provider) {
     return [...getBuiltinModels(provider), ...getBuiltinImageModels(provider), ...getBuiltinClassifierModels(provider)];
 }
-/** All built-in providers, freshly constructed. */
+/**
+ * All built-in providers, freshly constructed, except `google-ai-ultra`, which needs the app's own Google client
+ * (see `googleAiUltraProvider`).
+ */
 export function builtinProviders() {
     const providers = [
         amazonBedrockProvider(),
