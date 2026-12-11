@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.43
+
+- Require pi-subagent 0.6.4, which prefers reusing implementers with relevant context for new related assignments.
+
 ## 1.2.42
 
 - Require pi-subagent 0.6.3 and PiTTy-Skills 0.2.6 so the main agent explicitly owns the user-facing result, including delegated implementation.
