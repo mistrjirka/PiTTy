@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.44
+
+- Require pi-subagent 0.6.5. Implementers remain resident by default, and agent_send explicitly assigns new tasks or resumes work with the same context.
+
 ## 1.2.43
 
 - Require pi-subagent 0.6.4, which prefers reusing implementers with relevant context for new related assignments.
