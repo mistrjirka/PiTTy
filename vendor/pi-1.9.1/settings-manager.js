@@ -533,6 +533,14 @@ export class SettingsManager {
         this.markModified("lastChangelogVersion");
         this.save();
     }
+    getRadiusIntroShown() {
+        return this.settings.radiusIntroShown === true;
+    }
+    setRadiusIntroShown() {
+        this.globalSettings.radiusIntroShown = true;
+        this.markModified("radiusIntroShown");
+        this.save();
+    }
     getExtensionChangelogVersion(key) {
         return this.settings.extensionChangelogVersions?.[key];
     }

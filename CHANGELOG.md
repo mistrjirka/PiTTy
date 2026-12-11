@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.40
+
+- Update managed Pi to upstream 1.9.1, preserving all managed steering, session, usage, Python cancellation and side-question patches.
+- Include upstream fixes for MCP subprocess shutdown, authentication refresh and streaming Markdown.
+
 ## 1.2.39
 
 - Switch the active tab's Claude account from settings without restarting Pi. PiTTy runs pi-doppelclaude's `/claude-account` command (0.14.27 or later) and keeps the new account if the tab's Pi process restarts. New tabs use the selected account as before.
