@@ -7,7 +7,10 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PiRpcClient } from "../src/rpc/pi-rpc-client.ts";
-import type { RpcCommand } from "../src/types.ts";
+import { subagentTargets } from "../src/subagents/targets.ts";
+import { readSubagentConversation } from "../src/subagents/transcript.ts";
+import { ConversationModel, initialItems } from "../src/state/conversation.ts";
+import type { PiEvent, ToolItem, RpcCommand } from "../src/types.ts";
 
 const executable = process.env.PITTY_TEST_MANAGED_RUNTIME;
 const subagentExtension = process.env.PITTY_TEST_SUBAGENT_EXTENSION;
@@ -363,4 +366,47 @@ integrationTest("default child steering waits for its original Python tool resul
     expect(result && text(result)).toContain("[Queued user instruction from Pi input, not tool output]");
     expect(await records(path.join(f.directory, "child-launches.jsonl"))).toEqual([child]);
   } finally { await f.cleanup(); }
+}, 60_000);
+
+integrationTest("real managed child exposes a live transcript and final status through PiTTy projection", async () => {
+  const f = await fixture();
+  const previous = process.env.PI_PITTY_PROFILED_ROOT;
+  process.env.PI_PITTY_PROFILED_ROOT = path.join(f.directory, "tmp");
+  const conversation = new ConversationModel();
+  f.client.onEvent(event => conversation.apply(event as PiEvent));
+  try {
+    await f.client.prompt("Spawn child for the inspector", "steer", "inspector");
+    await f.started("fixture-wait-1");
+    await waitFor(() => existsSync(path.join(f.directory, "child-started.json")), "child provider");
+    const result = f.ended("fixture-spawn-1")[0]?.result;
+    expect(result?.details?.agentId).toBeTruthy();
+    const tools = () => conversation.items.filter((item): item is ToolItem => item.kind === "tool");
+    const target = () => subagentTargets([], tools(), { ownerPid: f.client.getProcessPid() }).find(t => t.run.agentId === result?.details?.agentId);
+    expect(tools().find(item => item.toolCallId === "fixture-spawn-1")?.details).toBeDefined();
+    const transcript = () => { const t = target(); return t ? readSubagentConversation(t.run) : []; };
+    await waitFor(() => target()?.state === "running", "running inspector state");
+    expect(target()?.active).toBe(true);
+    await waitFor(() => transcript().some(item => item.kind === "assistant" && item.text.includes("Original child")), "live inspector text");
+    await writeFile(path.join(f.directory, "child-release"), "");
+    await f.settled();
+    await waitFor(() => target()?.state === "completed", "completed inspector state");
+    expect(target()?.active).toBe(false);
+    await waitFor(() => transcript().some(item => item.kind === "assistant" && item.text.includes("Original child completed")), "completed transcript");
+    const restoredTools = initialItems(await f.client.getMessages()).filter((item): item is ToolItem => item.kind === "tool");
+    const restored = subagentTargets([], restoredTools, { ownerPid: f.client.getProcessPid() }).find(t => t.run.agentId === result?.details?.agentId);
+    expect(restored?.state).toBe("completed");
+    expect(readSubagentConversation(restored!.run).some(item => item.kind === "assistant" && item.text.includes("Original child completed"))).toBe(true);
+  } catch (error) {
+    const details = f.ended("fixture-spawn-1")[0]?.result?.details;
+    console.error("inspector fixture", JSON.stringify(details));
+    if (details?.statusPath) {
+      console.error("status", await readFile(details.statusPath, "utf8").catch(String));
+      console.error("events", await readFile(path.join(path.dirname(details.statusPath), "events.jsonl"), "utf8").catch(String));
+    }
+    throw error;
+  } finally {
+    if (previous === undefined) delete process.env.PI_PITTY_PROFILED_ROOT;
+    else process.env.PI_PITTY_PROFILED_ROOT = previous;
+    await f.cleanup();
+  }
 }, 60_000);

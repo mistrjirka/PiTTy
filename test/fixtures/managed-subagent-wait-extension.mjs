@@ -99,7 +99,11 @@ export default function (pi) {
           if (child) {
             writeFileSync(path.join(directory, "child-started.json"), JSON.stringify({ pid: process.pid, agentId: childId }));
             if (!codeChild) {
+              stream.push({ type: "text_start", contentIndex: 0, partial: { ...message, content: [{ type: "text", text: "" }] } });
+              stream.push({ type: "text_delta", contentIndex: 0, delta: "Original child", partial: { ...message, content: [{ type: "text", text: "Original child" }] } });
               await waitForRelease(options?.signal);
+              stream.push({ type: "text_delta", contentIndex: 0, delta: " completed", partial: message });
+              stream.push({ type: "text_end", contentIndex: 0, content: "Original child completed", partial: message });
               writeFileSync(path.join(directory, "child-completed"), String(process.pid));
             } else if (!call) {
               writeFileSync(path.join(directory, "child-correction-answered"), String(process.pid));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.41
+
+- Require pi-subagent 0.6.2, which recovers child telemetry after temporary storage quota exhaustion and cleans failed status writes.
+- Test real managed-child live and restored transcripts and running/completed inspector states.
+
 ## 1.2.40
 
 - Update managed Pi to upstream 1.9.1, preserving all managed steering, session, usage, Python cancellation and side-question patches.
