@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.42
+
+- Require pi-subagent 0.6.3 and PiTTy-Skills 0.2.6 so the main agent explicitly owns the user-facing result, including delegated implementation.
+
 ## 1.2.41
 
 - Require pi-subagent 0.6.2, which recovers child telemetry after temporary storage quota exhaustion and cleans failed status writes.
