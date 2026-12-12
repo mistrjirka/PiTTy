@@ -35,6 +35,9 @@ export function parseOneRoundDetailsV6(
 			"targetPostCompactTokens",
 			"effectiveRecentTokenBudget",
 			"laneOutputBudgetTokens",
+			"systemTokens",
+			"providerOverheadTokens",
+			"minimumEstimatedTokensAfter",
 			"estimatedTokensAfter",
 			"targetExceeded",
 			"isSplitTurn",
@@ -70,7 +73,10 @@ export function parseOneRoundDetailsV6(
 		!isFiniteNonNegative(value.estimatedRetainedTokens) ||
 		!isFiniteNonNegative(value.targetPostCompactTokens) ||
 		!isFiniteNonNegative(value.effectiveRecentTokenBudget) ||
-		!isFiniteNonNegative(value.laneOutputBudgetTokens) ||
+		(value.laneOutputBudgetTokens !== undefined && !isFiniteNonNegative(value.laneOutputBudgetTokens)) ||
+		(value.systemTokens !== undefined && !isFiniteNonNegative(value.systemTokens)) ||
+		(value.providerOverheadTokens !== undefined && !isFiniteNonNegative(value.providerOverheadTokens)) ||
+		(value.minimumEstimatedTokensAfter !== undefined && !isFiniteNonNegative(value.minimumEstimatedTokensAfter)) ||
 		!isFiniteNonNegative(value.estimatedTokensAfter) ||
 		typeof value.targetExceeded !== "boolean" ||
 		typeof value.isSplitTurn !== "boolean" ||
@@ -97,7 +103,10 @@ export function parseOneRoundDetailsV6(
 		estimatedRetainedTokens: value.estimatedRetainedTokens,
 		targetPostCompactTokens: value.targetPostCompactTokens,
 		effectiveRecentTokenBudget: value.effectiveRecentTokenBudget,
-		laneOutputBudgetTokens: value.laneOutputBudgetTokens,
+		...(value.laneOutputBudgetTokens === undefined ? {} : { laneOutputBudgetTokens: value.laneOutputBudgetTokens }),
+		...(value.systemTokens === undefined ? {} : { systemTokens: value.systemTokens }),
+		...(value.providerOverheadTokens === undefined ? {} : { providerOverheadTokens: value.providerOverheadTokens }),
+		...(value.minimumEstimatedTokensAfter === undefined ? {} : { minimumEstimatedTokensAfter: value.minimumEstimatedTokensAfter }),
 		estimatedTokensAfter: value.estimatedTokensAfter,
 		targetExceeded: value.targetExceeded,
 		isSplitTurn: value.isSplitTurn,

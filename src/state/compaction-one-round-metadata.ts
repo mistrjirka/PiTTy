@@ -232,7 +232,9 @@ export function parseOneRoundRenderBudgetsV6(
 		"userArtifactReferencesChars",
 	] as const;
 	if (
-		!hasOnlyKeys(value, keys) ||
+		!hasOnlyKeys(value, [...keys, "subagentRosterChars", "backgroundRosterChars"]) ||
+		(value.subagentRosterChars !== undefined && !isFiniteNonNegativeInteger(value.subagentRosterChars)) ||
+		(value.backgroundRosterChars !== undefined && !isFiniteNonNegativeInteger(value.backgroundRosterChars)) ||
 		keys.some((key) => !isFiniteNonNegativeInteger(value[key]))
 	)
 		return undefined;
@@ -242,6 +244,8 @@ export function parseOneRoundRenderBudgetsV6(
 		readFilesChars: value.readFilesChars as number,
 		userMessagesChars: value.userMessagesChars as number,
 		userArtifactReferencesChars: value.userArtifactReferencesChars as number,
+		...(value.subagentRosterChars === undefined ? {} : { subagentRosterChars: value.subagentRosterChars as number }),
+		...(value.backgroundRosterChars === undefined ? {} : { backgroundRosterChars: value.backgroundRosterChars as number }),
 	};
 }
 

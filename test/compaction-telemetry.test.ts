@@ -291,6 +291,22 @@ describe("pi-one-round-compaction details", () => {
 		expect(parseOneRoundDetails({ ...detailsV6, lanes: [{ ...detailsV6.lanes[0], lane: "intent" }, detailsV6.lanes[1]] })).toBeUndefined();
 	});
 
+	test("accepts the older installed v6 shape and full-context budget metadata", () => {
+		const { laneOutputBudgetTokens: _old, ...legacy } = detailsV6;
+		const oldWithRosters = { ...legacy, renderBudgets: { ...legacy.renderBudgets, subagentRosterChars: 260, backgroundRosterChars: 230 } };
+		expect(parseOneRoundDetails(oldWithRosters)).toEqual(oldWithRosters);
+		const revised = { ...oldWithRosters, targetPostCompactTokens: 20_000, laneOutputBudgetTokens: 2_000,
+			systemTokens: 22_912, providerOverheadTokens: 18_000, minimumEstimatedTokensAfter: 45_000,
+			estimatedTokensAfter: 45_000, targetExceeded: true };
+		expect(parseOneRoundDetails(revised)).toEqual(revised);
+		const completion = compactionCompletionFromResult({ details: revised, estimatedTokensAfter: 27_000 });
+		expect(completion.estimatedTokensAfter).toBe(45_000);
+		expect(completion.targetExceeded).toBe(true);
+		expect(compactionSummaryCaption(completion)).toContain("over target");
+		expect(parseOneRoundDetails({ ...revised, providerOverheadTokens: -1 })).toBeUndefined();
+		expect(parseOneRoundDetails({ ...revised, renderBudgets: { ...revised.renderBudgets, backgroundRosterChars: -1 } })).toBeUndefined();
+	});
+
 	test("accepts every plugin boundary mode and preserves split-turn details", () => {
 		for (const boundaryMode of ["whole-turn", "split-turn", "pi-fallback"] as const) {
 			const parsed = parseOneRoundDetails({

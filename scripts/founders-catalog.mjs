@@ -8,7 +8,8 @@ export const FOUNDERS_PACKAGES = [
   },
   {
     id: "compaction", source: "git:github.com/mistrjirka/pi-one-round-compaction",
-    names: ["pi-one-round-compaction"], files: ["src/index.ts", "src/method-selection.ts"],
+    names: ["pi-one-round-compaction"], files: ["src/index.ts", "src/method-selection.ts", "src/context-budget.ts"],
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-one-round-compaction", version: "0.4.7" },
     replaces: ["npm:pi-one-round-compaction", "npm:pi-smart-compact"],
   },
   {

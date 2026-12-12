@@ -64,6 +64,9 @@ export type CompactionCompletion = {
 	targetPostCompactTokens?: number;
 	effectiveRecentTokenBudget?: number;
 	laneOutputBudgetTokens?: number;
+	systemTokens?: number;
+	providerOverheadTokens?: number;
+	minimumEstimatedTokensAfter?: number;
 	targetExceeded?: boolean;
 	isSplitTurn?: boolean;
 	lanes?: Array<OneRoundLane | OneRoundLaneV2 | OneRoundLaneV6>;
@@ -160,6 +163,8 @@ export type OneRoundRenderBudgetsV6 = {
 	readFilesChars: number;
 	userMessagesChars: number;
 	userArtifactReferencesChars: number;
+	subagentRosterChars?: number;
+	backgroundRosterChars?: number;
 };
 
 export type OneRoundGit = {
@@ -231,7 +236,10 @@ export type OneRoundDetailsV6 = {
 	estimatedRetainedTokens: number;
 	targetPostCompactTokens: number;
 	effectiveRecentTokenBudget: number;
-	laneOutputBudgetTokens: number;
+	laneOutputBudgetTokens?: number;
+	systemTokens?: number;
+	providerOverheadTokens?: number;
+	minimumEstimatedTokensAfter?: number;
 	estimatedTokensAfter: number;
 	targetExceeded: boolean;
 	isSplitTurn: boolean;

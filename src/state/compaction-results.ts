@@ -226,8 +226,19 @@ export function compactionCompletionFromResult(
 				oneRound.effectiveRecentTokenBudget;
 			completion.targetExceeded = oneRound.targetExceeded;
 		}
-		if (oneRound.version === 6)
-			completion.laneOutputBudgetTokens = oneRound.laneOutputBudgetTokens;
+		if (oneRound.version === 6) {
+			if (oneRound.laneOutputBudgetTokens !== undefined) completion.laneOutputBudgetTokens = oneRound.laneOutputBudgetTokens;
+			if (oneRound.systemTokens !== undefined) completion.systemTokens = oneRound.systemTokens;
+			if (oneRound.providerOverheadTokens !== undefined) completion.providerOverheadTokens = oneRound.providerOverheadTokens;
+			if (oneRound.minimumEstimatedTokensAfter !== undefined) completion.minimumEstimatedTokensAfter = oneRound.minimumEstimatedTokensAfter;
+			if (oneRound.systemTokens !== undefined) {
+				// Native RPC re-estimates the projected transcript. Keep the provider
+				// residual and account for any messages retained after the plugin's snapshot.
+				completion.estimatedTokensAfter = Math.max(oneRound.estimatedTokensAfter,
+					(completion.estimatedTokensAfter ?? 0) + (oneRound.providerOverheadTokens ?? 0));
+				completion.targetExceeded = completion.estimatedTokensAfter > oneRound.targetPostCompactTokens;
+			}
+		}
 		completion.isSplitTurn = oneRound.isSplitTurn;
 		completion.lanes = oneRound.lanes;
 		completion.readFiles = oneRound.readFiles;
@@ -282,6 +293,11 @@ export function compactionSummaryCaption(
 	}
 	if (completion.reason) parts.push(completion.reason);
 	if (completion.plugin === "pi-one-round-compaction") {
+		if (completion.systemTokens !== undefined && completion.targetPostCompactTokens !== undefined) {
+			parts.push(`target ${compactTokenCount(completion.targetPostCompactTokens)} · fixed ~${compactTokenCount(completion.systemTokens + (completion.providerOverheadTokens ?? 0))}`);
+			if (completion.targetExceeded && completion.minimumEstimatedTokensAfter !== undefined)
+				parts.push(`over target · intact checkpoint minimum ~${compactTokenCount(completion.minimumEstimatedTokensAfter)}`);
+		}
 		if (completion.lanes !== undefined && completion.lanes.length > 0) {
 			parts.push(
 				`${completion.lanes.length} parallel lanes${completion.wallTimeMs !== undefined ? ` · ${formatCompactionDuration(completion.wallTimeMs)}` : ""}`,

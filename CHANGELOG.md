@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.48
+
+- Require one-round compaction 0.4.7. Budget the complete post-compaction context, including preserved system instructions, tool declarations and a conservative observed provider residual.
+- Reserve space for both parallel summaries and select a smaller safe recent suffix. Preserve complete tool-call/result pairs and intact summaries.
+- Display fixed context cost and explicitly report when the requested target is infeasible. Accept the older installed v6 telemetry and roster fields.
+
 ## 1.2.47
 
 - Allow `/btw` with declared request observers and hooks scoped to other providers. Preserve main-request observers, separate cancellation, and rejection of applicable request transformations.
