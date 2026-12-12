@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.51
+
+- Automatically fold completed tool traces before successful final answers in the main transcript. Keep the current trace open, preserve user messages and final answers, and expose intermediate work through a clickable summary.
+- Dispose folded message cards instead of just hiding their native UI objects. Preserve active tools, notices and interrupted responses, and retain explicit expansion choices while continuing the session.
+
 ## 1.2.50
 
 - Defer persisted Python snapshots from 16 KiB instead of 256 KiB. Preserve exact state recovery, including session migration.

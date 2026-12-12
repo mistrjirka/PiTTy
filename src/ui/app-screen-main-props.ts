@@ -55,8 +55,6 @@ export function createAppMainProps(
 		switchToSession: ports.settings.switchToSession,
 		hiddenMessageCount: ports.selectors.hiddenMessageCount,
 		loadOlderMessages: ports.scroll.loadOlderMessages,
-		visibleMessageIds: ports.selectors.visibleMessageIds,
-		spawnGroupMemberIds: ports.transcript.spawnGroupMemberIds,
 		spawnGroupByFirstId: ports.transcript.spawnGroupByFirstId,
 		visibleItems: ports.selectors.visibleItems,
 		renderItemEntry: ports.transcript.renderItemEntry,

@@ -12,6 +12,7 @@ import type { ConversationItem, Toast } from "../types.ts";
 import type { CommandChoice } from "../ui/command-suggestions.tsx";
 import { createMessageRenderer } from "../ui/message-renderer.tsx";
 import type { ModelChoice } from "../ui/model-selector.tsx";
+import { TURN_TRACE_ID_PREFIX } from "../ui/turn-trace.ts";
 import { computeSpawnGroups, type SpawnGroup } from "../ui/spawn-group.tsx";
 import { inspectedTargetScrollY } from "../ui/subagent-inspector.tsx";
 import type { ConversationTabRuntime } from "./runtime.ts";
@@ -77,7 +78,6 @@ export interface AppTranscriptControls {
 	toggleDiff: (id: string) => void;
 	inspectSubagentTarget: (targetKey: string) => void;
 	spawnGroupByFirstId: Accessor<Map<string, SpawnGroup>>;
-	spawnGroupMemberIds: Accessor<Set<string>>;
 	renderItemEntry: (id: string) => JSX.Element | null;
 	addSystemToRuntime: (
 		runtime: ConversationTabRuntime,
@@ -146,7 +146,7 @@ export function createAppTranscriptControls(
 	const refreshCommandChoices = ports.refreshCommandChoices;
 	const toolExpanded = (toolId: string): boolean => {
 		revision();
-		return expandedTools() || activeRuntime().expandedToolIds.has(toolId);
+		return (!toolId.startsWith(TURN_TRACE_ID_PREFIX) && expandedTools()) || activeRuntime().expandedToolIds.has(toolId);
 	};
 	const toggleTool = (toolId: string) => {
 		setExpandedToolIds((current) => {
@@ -197,12 +197,7 @@ export function createAppTranscriptControls(
 		}
 		return map;
 	});
-	const spawnGroupMemberIds = createMemo(() => {
-		const ids = new Set<string>();
-		for (const group of spawnGroups())
-			for (const memberId of group.memberIds.slice(1)) ids.add(memberId);
-		return ids;
-	});
+
 
 	// Today's per-item transcript path, shared by standalone items and by
 	// expanded group members so the raw cards stay exactly reachable.
@@ -322,7 +317,6 @@ export function createAppTranscriptControls(
 		toggleDiff,
 		inspectSubagentTarget,
 		spawnGroupByFirstId,
-		spawnGroupMemberIds,
 		renderItemEntry,
 		addSystemToRuntime,
 		insertSuggestedCommand,

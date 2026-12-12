@@ -53,7 +53,6 @@ export interface ConversationSelectors {
 	structureItems: () => ConversationItem[];
 	visibleItems: Accessor<ConversationItem[]>;
 	hiddenMessageCount: Accessor<number>;
-	visibleMessageIds: Accessor<string[]>;
 	promptMapEntries: Accessor<PromptMapEntry[]>;
 	todos: Accessor<TodoViewItem[]>;
 	subagentsAvailable: Accessor<boolean>;
@@ -100,9 +99,6 @@ export function createConversationSelectors(
 	});
 	const hiddenMessageCount = createMemo(() =>
 		clampMessageWindowStart(items().length, ports.messageWindowStart()),
-	);
-	const visibleMessageIds = createMemo<string[]>((previous) =>
-		preserveReferencedList(previous, visibleItems().map((item) => item.id)),
 	);
 	const promptMapEntries = createMemo<PromptMapEntry[]>(() =>
 		structureItems().flatMap((item) =>
@@ -197,7 +193,6 @@ export function createConversationSelectors(
 		structureItems,
 		visibleItems,
 		hiddenMessageCount,
-		visibleMessageIds,
 		promptMapEntries,
 		todos,
 		subagentsAvailable,

@@ -103,8 +103,6 @@ export interface AppMainContentsProps {
 	switchToSession: (choice: SessionChoice) => Promise<void>;
 	hiddenMessageCount: Accessor<number>;
 	loadOlderMessages: () => void;
-	visibleMessageIds: Accessor<string[]>;
-	spawnGroupMemberIds: Accessor<Set<string>>;
 	spawnGroupByFirstId: Accessor<Map<string, SpawnGroup>>;
 	visibleItems: Accessor<ConversationItem[]>;
 	renderItemEntry: (id: string) => JSX.Element | null;
@@ -264,8 +262,6 @@ export function AppMainContents(props: AppMainContentsProps) {
 							}}
 							hiddenCount={props.hiddenMessageCount}
 							loadOlder={props.loadOlderMessages}
-							visibleMessageIds={props.visibleMessageIds}
-							spawnGroupMemberIds={props.spawnGroupMemberIds}
 							spawnGroupByFirstId={props.spawnGroupByFirstId}
 							visibleItems={props.visibleItems}
 							toolExpanded={props.toolExpanded}

@@ -1,6 +1,6 @@
 /** Display-only transcript window. Session changes and message state stay in App. */
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { For, Show, type Accessor, type JSX } from "solid-js";
+import { Show, type Accessor, type JSX } from "solid-js";
 import type { ConversationItem } from "../types.ts";
 import type { StartupPhase } from "../state/startup.ts";
 import type { SessionChoice, SessionDiscoveryState } from "../sessions.ts";
@@ -13,7 +13,8 @@ import type { BackgroundTask } from "../state/background-tasks.ts";
 import { CompactionPanel } from "./compaction-panel.tsx";
 import { EmptyDashboard } from "./empty-dashboard.tsx";
 import { StartupPanel } from "./startup-panel.tsx";
-import { SpawnGroupCard, type SpawnGroup } from "./spawn-group.tsx";
+import type { SpawnGroup } from "./spawn-group.tsx";
+import { TranscriptRows } from "./transcript-rows.tsx";
 import { spinnerFrames } from "./spinner.ts";
 import { colors } from "./theme.ts";
 
@@ -32,8 +33,6 @@ export type TranscriptPaneProps = {
 	onSelectSession: (choice: SessionChoice) => void;
 	hiddenCount: Accessor<number>;
 	loadOlder: () => void;
-	visibleMessageIds: Accessor<string[]>;
-	spawnGroupMemberIds: Accessor<Set<string>>;
 	spawnGroupByFirstId: Accessor<Map<string, SpawnGroup>>;
 	visibleItems: Accessor<ConversationItem[]>;
 	toolExpanded: (id: string) => boolean;
@@ -118,50 +117,15 @@ export function TranscriptPane(props: TranscriptPaneProps) {
 					</text>
 				</box>
 			</Show>
-			<For each={props.visibleMessageIds()}>
-				{(itemId) => {
-					// Non-first group members render inside their group card.
-					if (props.spawnGroupMemberIds().has(itemId)) return null;
-					const group = props.spawnGroupByFirstId().get(itemId);
-					if (group) {
-						const memberTools = group.memberIds.map((memberId) =>
-							props
-								.visibleItems()
-								.find((candidate) => candidate.id === memberId),
-						);
-						const live = memberTools.some(
-							(member) =>
-								member?.kind === "tool" &&
-								(member.status === "streaming" || member.status === "pending"),
-						);
-						return (
-							<SpawnGroupCard
-								group={group}
-								expanded={props.toolExpanded(group.id)}
-								now={
-									live || group.targets.some((target) => target.active)
-										? props.now()
-										: Math.max(
-												0,
-												...memberTools.map((member) =>
-													member?.kind === "tool"
-														? (member.endedAt ??
-															member.startedAt ??
-															member.timestamp ??
-															0)
-														: 0,
-												),
-											)
-								}
-								onToggle={props.toggleTool}
-								onInspectSubagentTarget={props.inspectTarget}
-								renderMember={(memberId) => props.renderItem(memberId)}
-							/>
-						);
-					}
-					return props.renderItem(itemId);
-				}}
-			</For>
+			<TranscriptRows
+				visibleItems={props.visibleItems}
+				spawnGroupByFirstId={props.spawnGroupByFirstId}
+				toolExpanded={props.toolExpanded}
+				toggleTool={props.toggleTool}
+				inspectTarget={props.inspectTarget}
+				renderItem={props.renderItem}
+				now={props.now}
+			/>
 			<Show when={props.compactionView().telemetry?.phase === "preparing"}>
 				<CompactionPanel
 					telemetry={props.compactionView().telemetry!}
