@@ -11,6 +11,8 @@ import {
 import { subagentTreeRows } from "./tree.ts";
 import { resolveLiveChildTranscriptPath } from "./artifacts.ts";
 import { createSubagentTranscriptCache } from "./transcript-cache.ts";
+import { isSubagentFamilyToolName } from "./profiled.ts";
+import { record } from "./target-identity.ts";
 import { preserveReferencedList } from "../ui/list-stability.ts";
 
 export interface InspectorProjectionPorts {
@@ -38,12 +40,22 @@ export interface InspectorProjection {
 export function createInspectorProjection(
 	ports: InspectorProjectionPorts,
 ): InspectorProjection {
+	// Ordinary file reads/edits and code output are not roster evidence. Keep
+	// legacy tools carrying an explicit run identifier for compatibility.
+	const isRosterTool = (item: ConversationItem): item is ToolItem => {
+		if (item.kind !== "tool") return false;
+		if (isSubagentFamilyToolName(item.name)) return true;
+		const details = record(item.details);
+		return [details?.runId, details?.asyncId, details?.asyncDir].some(
+			(value) => typeof value === "string" && value.trim().length > 0,
+		);
+	};
 	const subagentTools = createMemo<ToolItem[]>((previous) =>
 		preserveReferencedList(
 			previous,
 			ports
 				.structureItems()
-				.filter((item): item is ToolItem => item.kind === "tool"),
+				.filter(isRosterTool),
 		),
 	);
 	// A separate memo prevents expensive filesystem discovery every second.
@@ -61,14 +73,14 @@ export function createInspectorProjection(
 	const displaySubagentTargets = createMemo(() =>
 		subagentTreeRows(availableSubagentTargets()).map((row) => row.target),
 	);
-	const ownedVisibleSubagentTargets = createMemo(() =>
-		ownedSubagentTargetsForItems(
-			ports
-				.visibleItems()
-				.filter((item): item is ToolItem => item.kind === "tool"),
-			availableSubagentTargets(),
-		),
+	const visibleTools = createMemo<ToolItem[]>((previous) =>
+		preserveReferencedList(previous, ports.visibleItems().filter((item): item is ToolItem => item.kind === "tool")),
 	);
+	const noOwnedTargets: OwnedSubagentTargets = new Map();
+	const ownedVisibleSubagentTargets = createMemo(() => {
+		const targets = availableSubagentTargets();
+		return targets.length ? ownedSubagentTargetsForItems(visibleTools(), targets) : noOwnedTargets;
+	});
 	const selectedSubagentTarget = createMemo(
 		() =>
 			availableSubagentTargets().find(

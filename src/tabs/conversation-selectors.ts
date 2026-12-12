@@ -5,7 +5,7 @@ import type { ConversationTabRuntime } from "./runtime.ts";
 import type { StartupPhase } from "../state/startup.ts";
 import { clampMessageWindowStart } from "../ui/message-window.ts";
 import { deriveTodos, type TodoViewItem } from "../ui/todos.tsx";
-import { preserveEquivalentTodos } from "../ui/list-stability.ts";
+import { preserveEquivalentTodos, preserveReferencedList } from "../ui/list-stability.ts";
 import {
 	filterCommandChoices,
 	type CommandChoice,
@@ -90,19 +90,19 @@ export function createConversationSelectors(
 		ports.conversationStructureRevision();
 		return ports.activeRuntime().conversation.items;
 	};
-	const visibleItems = createMemo(() => {
+	const visibleItems = createMemo<ConversationItem[]>((previous) => {
 		const all = items();
 		const start = clampMessageWindowStart(
 			all.length,
 			ports.messageWindowStart(),
 		);
-		return all.slice(start);
+		return preserveReferencedList(previous, all.slice(start));
 	});
 	const hiddenMessageCount = createMemo(() =>
 		clampMessageWindowStart(items().length, ports.messageWindowStart()),
 	);
-	const visibleMessageIds = createMemo(() =>
-		visibleItems().map((item) => item.id),
+	const visibleMessageIds = createMemo<string[]>((previous) =>
+		preserveReferencedList(previous, visibleItems().map((item) => item.id)),
 	);
 	const promptMapEntries = createMemo<PromptMapEntry[]>(() =>
 		structureItems().flatMap((item) =>

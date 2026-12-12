@@ -1,5 +1,7 @@
 /** Per-session RPC projections, model thinking memory, and UI revisions. */
 
+import { batch, createMemo, untrack } from "solid-js";
+import { trimMessageWindowStart } from "../ui/message-window.ts";
 import type { ThinkingLevel } from "../rpc/pi-rpc-client.ts";
 import type { AppSignals } from "../state/app-signals.ts";
 import { reconcilePendingSteers } from "../state/input-continuity.ts";
@@ -48,12 +50,23 @@ export function createSessionProjections(
 		conversationRevision: [, setConversationRevision],
 		conversationStructureRevision: [, setConversationStructureRevision],
 		pendingSteers: [, setPendingSteers],
+		messageWindowStart: [, setMessageWindowStart],
+		showJumpLatest: [showJumpLatest],
 	} = ports.signals;
 	const touch = () => setRevision((value) => value + 1);
 	const conversationTouch = (reason: "stream" | "structure" = "structure") => {
-		setConversationRevision((value) => value + 1);
-		if (reason === "structure")
-			setConversationStructureRevision((value) => value + 1);
+		// Every active-runtime update, including managed RPC and long autonomous
+		// turns, must enforce the live window before notifying render observers.
+		// Preserve an explicitly scrolled-back viewport until the user returns.
+		batch(() => {
+			if (!untrack(showJumpLatest)) {
+				const count = untrack(() => activeRuntime().conversation.items.length);
+				setMessageWindowStart((start) => trimMessageWindowStart(count, start));
+			}
+			setConversationRevision((value) => value + 1);
+			if (reason === "structure")
+				setConversationStructureRevision((value) => value + 1);
+		});
 	};
 	const reconcileSteers = (nextTargets: readonly SubagentTarget[]) => {
 		setPendingSteers((entries) =>
@@ -77,10 +90,12 @@ export function createSessionProjections(
 		revision();
 		return activeRuntime().sessionStats;
 	};
-	const runs = () => {
+	// Unrelated status, widget and queue updates do not invalidate an unchanged
+	// roster and cause synchronous status-file discovery again.
+	const runs = createMemo(() => {
 		revision();
 		return activeRuntime().runs;
-	};
+	});
 	const mcpStatus = () => {
 		revision();
 		return activeRuntime().mcpStatus;

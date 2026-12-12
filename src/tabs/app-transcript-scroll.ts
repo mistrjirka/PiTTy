@@ -1,6 +1,6 @@
 /** Transcript viewport, incremental history, and theme redraw position. */
 import type { ScrollBoxRenderable } from "@opentui/core";
-import type { Accessor } from "solid-js";
+import { batch, type Accessor } from "solid-js";
 import type { AppSignals } from "../state/app-signals.ts";
 import {
 	INITIAL_MESSAGE_WINDOW,
@@ -44,16 +44,16 @@ export function createAppTranscriptScroll(
 	} = ports.signals;
 	const updateScrollPosition = () => {
 		const scroll = ports.getScroll();
-		if (!scroll || inspectSubagent()) {
-			setShowJumpLatest(false);
-			return;
-		}
+		// Hiding the parent transcript does not mean the user returned to its tail.
+		if (!scroll || inspectSubagent()) return;
 		const viewportHeight = Math.max(
 			1,
 			scroll.height || dimensions().height - 8,
 		);
 		const maxTop = Math.max(0, scroll.scrollHeight - viewportHeight);
-		setShowJumpLatest(scroll.scrollTop < maxTop - 2);
+		const browsing = scroll.scrollTop < maxTop - 2;
+		if (browsing) setShowJumpLatest(true);
+		else if (showJumpLatest()) scrollToBottom();
 	};
 
 	const captureThemeViewport = (): ThemeViewportSnapshot => ({
@@ -77,16 +77,22 @@ export function createAppTranscriptScroll(
 	};
 
 	const scrollToBottom = () => {
+		batch(() => {
+			setMessageWindowStart((current) =>
+				trimMessageWindowStart(activeRuntime().conversation.items.length, current),
+			);
+			setShowJumpLatest(false);
+		});
 		ports.getScroll()?.scrollTo({ x: 0, y: Number.MAX_SAFE_INTEGER });
-		setShowJumpLatest(false);
 	};
 
 	const resetMessageWindow = (
 		totalItems = activeRuntime().conversation.items.length,
 	) => {
-		setMessageWindowStart(
-			initialMessageWindowStart(totalItems, INITIAL_MESSAGE_WINDOW),
-		);
+		batch(() => {
+			setMessageWindowStart(initialMessageWindowStart(totalItems, INITIAL_MESSAGE_WINDOW));
+			setShowJumpLatest(false);
+		});
 	};
 
 	const trimMessageWindowIfFollowingLatest = () => {
@@ -107,9 +113,11 @@ export function createAppTranscriptScroll(
 		if (current <= 0) return;
 		const oldHeight = ports.getScroll()?.scrollHeight ?? 0;
 		const oldTop = ports.getScroll()?.scrollTop ?? 0;
-		setMessageWindowStart(
-			loadOlderMessageWindowStart(current, MESSAGE_LOAD_BATCH),
-		);
+		batch(() => {
+			// Protect the newly loaded history before the next RPC event arrives.
+			setShowJumpLatest(true);
+			setMessageWindowStart(loadOlderMessageWindowStart(current, MESSAGE_LOAD_BATCH));
+		});
 		// Keep the previously first visible message in place after prepending older
 		// children. Two microtasks allow OpenTUI to finish the new layout first.
 		queueMicrotask(() =>

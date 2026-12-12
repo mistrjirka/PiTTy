@@ -86,13 +86,18 @@ export class ConversationModel {
 	assignEntryIds(entryIds: readonly (string | undefined)[]): boolean {
 		let userIndex = 0;
 		let changed = false;
-		for (const item of this.items) {
+		for (let index = 0; index < this.items.length; index++) {
+			const item = this.items[index]!;
 			if (item.kind !== "user") continue;
-			const entryId = entryIds[userIndex];
-			if (item.entryId !== entryId) changed = true;
-			if (entryId) item.entryId = entryId;
-			else delete item.entryId;
-			userIndex += 1;
+			const entryId = entryIds[userIndex++];
+			if (item.entryId === entryId) continue;
+			// Message projections use reference equality. Replace only changed
+			// rows so a newly assigned fork entry remains visible in the UI.
+			const next = { ...item };
+			if (entryId) next.entryId = entryId;
+			else delete next.entryId;
+			this.items[index] = next;
+			changed = true;
 		}
 		return changed;
 	}

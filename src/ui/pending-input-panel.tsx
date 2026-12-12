@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import type { LocalQueuedMessage } from "../state/input-continuity.ts";
 import type { PendingInputItem, QueuedInputActions } from "../tabs/queued-input-actions.ts";
 export type { LocalQueuedMessage } from "../state/input-continuity.ts";
@@ -33,12 +33,18 @@ function PendingAction(props: { id: string; label: string; disabled: boolean; on
 }
 
 export function PendingInputPanel(props: PendingInputPanelProps) {
-	const entries = (): PendingInputItem[] => props.pendingInput?.messages() ??
-		props.queuedFollowUps.map((item) => ({ id: item.id, source: "local", mode: "followUp", text: item.text }));
-	const canCombine = (index: number): boolean => {
-		const items = entries(), first = items[index], next = items[index + 1];
-		return Boolean(first && next && first.source === next.source && first.mode === next.mode);
-	};
+	const entries = createMemo<PendingInputItem[]>((previous) => {
+		const next: PendingInputItem[] = props.pendingInput?.messages() ??
+			props.queuedFollowUps.map((item) => ({ id: item.id, source: "local", mode: "followUp", text: item.text }));
+		// The queue accessor is also notified by general conversation revisions.
+		// Preserve unchanged rows so typing/streaming does not remount controls.
+		const old = new Map(previous?.map(item => [item.source + ":" + item.id, item]));
+		const stable = next.map(item => {
+			const prior = old.get(item.source + ":" + item.id);
+			return prior?.mode === item.mode && prior.text === item.text ? prior : item;
+		});
+		return previous?.length === stable.length && previous.every((item, i) => item === stable[i]) ? previous : stable;
+	});
 	const disabled = () => Boolean(props.pendingInput?.busy() || props.pendingInput?.editing());
 	const editingStillQueued = () => {
 		const edit = props.pendingInput?.editing();
@@ -85,10 +91,6 @@ export function PendingInputPanel(props: PendingInputPanelProps) {
 									onClick={() => props.pendingInput?.edit(item)} />
 								<PendingAction id={`pending-cancel-${item.id}`} label="Cancel" disabled={disabled()}
 									onClick={() => { void props.pendingInput?.cancel(item); }} />
-								<Show when={canCombine(index())}>
-									<PendingAction id={`pending-combine-${item.id}`} label="Combine next" disabled={disabled()}
-										onClick={() => { void props.pendingInput?.combineWithNext(item); }} />
-								</Show>
 							</Show>
 						</box>
 					)}
@@ -110,7 +112,7 @@ export function PendingInputPanel(props: PendingInputPanelProps) {
 			<Show when={entries().length || props.pendingInput?.editing()}>
 				<text fg={colors.subtle} wrapMode="none">
 					{props.pendingInput?.editing() ? "Escape cancels editing. Your previous draft is preserved."
-						: props.pendingInput ? "Alt+Up edits the last pending message. Combine joins it with the next."
+						: props.pendingInput ? "Alt+Up edits the last pending message."
 						: "Alt+Up edits the last editable local follow-up."}
 				</text>
 			</Show>

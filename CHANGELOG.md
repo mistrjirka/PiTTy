@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.49
+
+- Enforce the live 180-item transcript window on every active-runtime update, including managed queue and autonomous tool turns. Preserve explicitly loaded history until returning to the live tail.
+- Index mounted message rows once per update and keep unchanged roster/queue projections stable. Avoid filesystem discovery on unrelated tool updates.
+- Remove redundant Combine next controls from pending input; keep individual editing and cancellation and the managed queue batching behavior.
+
 ## 1.2.48
 
 - Require one-round compaction 0.4.7. Budget the complete post-compaction context, including preserved system instructions, tool declarations and a conservative observed provider residual.

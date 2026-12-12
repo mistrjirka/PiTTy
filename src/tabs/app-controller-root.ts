@@ -18,6 +18,7 @@ import type {
 	RpcExtensionUIRequest,
 	Toast,
 } from "../types.ts";
+import { preserveReferencedList } from "../ui/list-stability.ts";
 import { attachTranscriptSelectionCache } from "../ui/transcript-selection-cache.ts";
 import type {
 	AppControllerRoot,
@@ -238,13 +239,13 @@ export function createAppControllerRoot(
 		inspectorProjection;
 	// Pi publishes queue_update before consuming a queued user message. Do not
 	// filter by recent transcript text: repeated inputs are separate messages.
-	const steeringQueue = createMemo(() => {
+	const steeringQueue = createMemo<string[]>((previous) => {
 		conversationRevision();
-		return [...activeRuntime().conversation.steering];
+		return preserveReferencedList(previous, [...activeRuntime().conversation.steering]);
 	});
-	const followUpQueue = createMemo(() => {
+	const followUpQueue = createMemo<string[]>((previous) => {
 		conversationRevision();
-		return [...activeRuntime().conversation.followUp];
+		return preserveReferencedList(previous, [...activeRuntime().conversation.followUp]);
 	});
 
 	const toast = (

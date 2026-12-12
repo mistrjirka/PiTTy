@@ -44,7 +44,7 @@ describe("pending message controls", () => {
 		expect(submitted).toEqual(["keep this draft\nsecond line"]);
 	});
 
-	test("clicks edit, cancel edit, combine, cancel and saves through the live composer", async () => {
+	test("edits and cancels separate automatically batched messages through the live composer", async () => {
 		const [revision, setRevision] = createSignal(0);
 		const touch = () => setRevision((value) => value + 1);
 		const runtime = createTabRuntime({ id: "ui-test", cwd: process.cwd(), onConversationChange: touch });
@@ -104,7 +104,8 @@ describe("pending message controls", () => {
 		expect(firstFrame).toContain("Pending input");
 		expect(firstFrame).toContain("[Edit]");
 		expect(firstFrame).toContain("[Cancel]");
-		expect(firstFrame).toContain("[Combine next]");
+		expect(firstFrame).not.toContain("Combine next");
+		expect(firstFrame).not.toContain("Combine joins");
 		expect(firstFrame).toContain("existing draft");
 		const click = async (id: string) => {
 			const control = setup.renderer.root.findDescendantById(id);
@@ -118,23 +119,21 @@ describe("pending message controls", () => {
 		expect(setup.captureCharFrame()).toContain("[Cancel edit]");
 		await click("pending-cancel-edit");
 		expect(editor?.plainText).toBe("existing draft");
-		await click("pending-combine-one");
-		expect(runtime.conversation.queue?.messages[0]?.message).toBe("first pending\n\nsecond pending");
-		expect(runtime.conversation.queue?.messages).toHaveLength(2);
+		expect(runtime.conversation.queue?.messages).toHaveLength(3);
 		expect(setup.renderer.root.findDescendantById("pending-combine-one")).toBeUndefined();
 		await click("pending-edit-one");
 		editor?.clear();
 		await setup.mockInput.typeText("updated through composer");
 		setup.mockInput.pressEnter({ meta: true });
 		await flush();
-		expect(runtime.conversation.queue?.messages[0]?.message).toBe("first pending\n\nsecond pending");
+		expect(runtime.conversation.queue?.messages[0]?.message).toBe("first pending");
 		expect(editor?.plainText).toBe("updated through composer");
 		setup.mockInput.pressEnter();
 		await flush();
 		expect(runtime.conversation.queue?.messages[0]?.message).toBe("updated through composer");
 		expect(editor?.plainText).toBe("existing draft");
 		await click("pending-cancel-one");
-		expect(runtime.conversation.queue?.messages.map((item) => item.id)).toEqual(["three"]);
+		expect(runtime.conversation.queue?.messages.map((item) => item.id)).toEqual(["two", "three"]);
 		expect(setup.captureCharFrame()).toContain("later pending");
 		expect(setup.captureCharFrame()).not.toContain("updated through composer");
 	});

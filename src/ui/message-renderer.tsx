@@ -1,14 +1,10 @@
 /** Message cards and compaction summary cards for the transcript window. */
 import { type Accessor, createMemo, type JSX, type Setter } from "solid-js";
-import {
-	type CompactionCompletion,
-	compactionCompletionForItem,
-} from "../state/compaction-telemetry.ts";
-import type { OwnedSubagentTargets } from "../subagents/targets.ts";
+import type { CompactionCompletion } from "../state/compaction-telemetry.ts";
+import type { OwnedSubagentTargets, SubagentTarget } from "../subagents/targets.ts";
 import type { ConversationTabRuntime } from "../tabs/runtime.ts";
 import type { ConversationItem } from "../types.ts";
 import { CompactedSummary } from "./compaction-panel.tsx";
-import { nextItemIsTool } from "./message-format.tsx";
 import { MessageView } from "./message.tsx";
 
 export interface MessageRendererPorts {
@@ -34,16 +30,33 @@ export interface MessageRendererPorts {
 export function createMessageRenderer(
 	ports: MessageRendererPorts,
 ): (itemId: string) => JSX.Element | null {
+	// Build one index per visible revision, instead of scanning the same list
+	// for every mounted message on every streamed update.
+	const indexed = createMemo(() => {
+		const rows = ports.visibleItems();
+		const byId = new Map<string, { item: ConversationItem; nextIsTool: boolean }>();
+		for (let i = 0; i < rows.length; i++) {
+			const item = rows[i]!;
+			byId.set(item.id, { item, nextIsTool: rows[i + 1]?.kind === "tool" });
+		}
+		return byId;
+	});
+	const latestCompactionId = createMemo(() => {
+		if (!ports.lastCompactionCompletion()) return undefined;
+		// The mounted window is a suffix. If no compaction notice is in it,
+		// no mounted row can own the latest checkpoint.
+		const items = ports.visibleItems();
+		for (let i = items.length - 1; i >= 0; i--) {
+			const item = items[i];
+			if (item?.kind === "system" && item.text.startsWith("Context compacted")) return item.id;
+		}
+		return undefined;
+	});
+	const emptyTargets: SubagentTarget[] = [];
 	const renderItemEntry = (itemId: string) => {
-		const item = createMemo(() =>
-			ports.visibleItems().find((candidate) => candidate.id === itemId),
-		);
+		const item = createMemo(() => indexed().get(itemId)?.item);
 		const compactionCompletion = createMemo(() =>
-			compactionCompletionForItem(
-				ports.activeRuntime().conversation.items,
-				itemId,
-				ports.lastCompactionCompletion(),
-			),
+			latestCompactionId() === itemId ? ports.lastCompactionCompletion() : undefined,
 		);
 		const tool = createMemo(() => {
 			const candidate = item();
@@ -51,10 +64,10 @@ export function createMessageRenderer(
 		});
 		const compactBelow = createMemo(
 			() =>
-				tool() !== undefined && nextItemIsTool(ports.visibleItems(), itemId),
+				tool() !== undefined && indexed().get(itemId)?.nextIsTool === true,
 		);
 		const subagentTargetsForItem = createMemo(
-			() => ports.ownedVisibleSubagentTargets().get(itemId) ?? [],
+			() => ports.ownedVisibleSubagentTargets().get(itemId) ?? emptyTargets,
 		);
 		const initialItem = item();
 		if (!initialItem) return null;
