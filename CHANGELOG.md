@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.46
+
+- Update managed Pi to upstream stable 1.10.0, retaining PiTTy fork patches and the exact verified Code Tool runtime.
+- Include upstream GPT-6.3 Astra support, Anthropic tool naming controls and thinking-toggle fixes.
+
 ## 1.2.45
 
 - Add GPT-6.3 Astra to the managed Pi model catalogs for Codex, OpenAI and Azure. Backport upstream commit `03808d77c` without changing the Pi 1.9.1 base or existing fork patches.
