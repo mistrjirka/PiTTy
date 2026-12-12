@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.45
+
+- Add GPT-6.3 Astra to the managed Pi model catalogs for Codex, OpenAI and Azure. Backport upstream commit `03808d77c` without changing the Pi 1.9.1 base or existing fork patches.
+
 ## 1.2.44
 
 - Require pi-subagent 0.6.5. Implementers remain resident by default, and agent_send explicitly assigns new tasks or resumes work with the same context.

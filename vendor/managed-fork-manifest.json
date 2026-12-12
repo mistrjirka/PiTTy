@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.9.1",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "c2ce6ab972e6d1110dc70b80defb0e25560593ed",
+    "forkCommit": "093de07636a1464bbd7b304d2608e6652126158b",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -160,6 +160,21 @@
         "source": "vendor/pi-1.9.1/settings.schema.json",
         "target": "schemas/settings.schema.json",
         "originalSha256": "09acfac16ad770e47cb2cfe907c555499a48df77ca7db25b934f5a86784d874e"
+      },
+      {
+        "source": "vendor/pi-1.9.1/openai-codex-catalog.json",
+        "target": "node_modules/@earendil-works/pi-ai/dist/providers/data/openai-codex.json",
+        "originalSha256": "3508571266bc2f2bc325d56340102c50313e9ed6c8ec427662e8fd491fb701df"
+      },
+      {
+        "source": "vendor/pi-1.9.1/openai-catalog.json",
+        "target": "node_modules/@earendil-works/pi-ai/dist/providers/data/openai.json",
+        "originalSha256": "3ee01a26cdaf778d8748c2675973d4a3a856d8a7522d582da067d8a4264a28d7"
+      },
+      {
+        "source": "vendor/pi-1.9.1/azure-catalog.json",
+        "target": "node_modules/@earendil-works/pi-ai/dist/providers/data/azure.json",
+        "originalSha256": "ec4502a582b346be0adfb34b0f9d6a6e60378a2d4b4124ec380574b538731c8a"
       }
     ],
     "queueProtocolVersion": 1,
@@ -284,7 +299,10 @@
     "vendor/pi-1.9.1/ai-models.js": "b0bf54b71973473cc6bb154018cf0dfda4f776b389ec4bc5e973007bc1cb9b58",
     "vendor/pi-1.9.1/ai-providers-all.js": "d265d758fa89cb733f851c3b4f0fd10fcc3c612113ebf5d6ff6eacf36fc76d19",
     "vendor/pi-1.9.1/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
-    "vendor/pi-1.9.1/settings.schema.json": "fab195db60c44f305300321451bbf09e6203fdfb130837e2448eb22e0e426f68"
+    "vendor/pi-1.9.1/settings.schema.json": "fab195db60c44f305300321451bbf09e6203fdfb130837e2448eb22e0e426f68",
+    "vendor/pi-1.9.1/openai-codex-catalog.json": "ec7da388f63e4f0916622d2df98fa3138f5018f5df30f41761dbe7fcebd70ca5",
+    "vendor/pi-1.9.1/openai-catalog.json": "9619636a6169548a555e402058fedfcdfa8b39e618c20fa4fda4ddc0d639f167",
+    "vendor/pi-1.9.1/azure-catalog.json": "02e1e7ffacb0b548660f91e92685fc8a8b391744b774ffb8751d80c39bf451ab"
   },
   "monty": {
     "version": "1.0.0",
