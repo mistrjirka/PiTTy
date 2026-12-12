@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.10.0",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "7d417dbfbb45cf83685306a19bf499634b7a689f",
+    "forkCommit": "c56f7974103845cabce7d040e7eae5fc1f7ef2cf",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -260,7 +260,7 @@
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
     "vendor/pi-code-tool-0.6.2/execution.js": "6944a6b5fc9ceb7695ddcbd2f88cb685bec0f2bba24d0e2574f2931d05703cb4",
     "vendor/pi-1.10.0/session-manager.js": "d35112dbc074cdf44a6b13aacb627c2e27ccf901822b56a6da3eee30755fac5c",
-    "vendor/pi-1.10.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
+    "vendor/pi-1.10.0/session-lazy-state.js": "19a3052553462850453570c3628f8542b207107f8b125b42053181741d8628aa",
     "vendor/pi-1.10.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
     "vendor/pi-1.10.0/agent-session.js": "64d498dd714c512998c57766ad5afc086bf28df0ac262c18378e9e59686241da",
     "vendor/pi-1.10.0/messages.js": "bb8cb1a4e504d6ee39297944c7da747d031105acdbf94d3ca0fc7769fb88c9c2",

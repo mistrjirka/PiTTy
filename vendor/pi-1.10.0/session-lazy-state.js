@@ -3,7 +3,7 @@
  * authoritative and is not rewritten to remove content.
  */
 import { closeSync, openSync, readSync } from "node:fs";
-const MIN_DEFERRED_STATE_BYTES = 256 * 1024;
+const MIN_DEFERRED_STATE_BYTES = 16 * 1024;
 const deferredStateByDetails = new WeakMap();
 export function deferredStateForDetails(details) {
     return deferredStateByDetails.get(details);

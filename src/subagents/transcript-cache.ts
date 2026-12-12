@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import type { ConversationItem, SubagentRun } from "../types.ts";
 import type { SubagentTarget } from "./targets.ts";
 import { fileTailKey, stableHash } from "./cache-key.ts";
+import { estimateParsedBytes } from "./byte-bounded-cache.ts";
 import { readSubagentConversation } from "./transcript.ts";
 
 export type SubagentConversationReader = (
@@ -10,9 +11,12 @@ export type SubagentConversationReader = (
 	stepIndex?: number,
 ) => ConversationItem[];
 
+const MAX_INACTIVE_TRANSCRIPT_BYTES = 8 * 1024 * 1024;
+
 type TranscriptCacheEntry = {
 	signature: string;
 	items: ConversationItem[];
+	cacheWhileHidden: boolean;
 };
 
 function valuesEqual(left: unknown, right: unknown): boolean {
@@ -89,12 +93,18 @@ export function createSubagentTranscriptCache(
 ): (target: SubagentTarget | undefined, inspect: boolean) => ConversationItem[] {
 	let cached: TranscriptCacheEntry | undefined;
 	return (target, inspect) => {
-		if (!inspect || !target) return [];
+		if (!inspect || !target) {
+			// A single selected transcript is needed while visible. Do not pin
+			// an exceptionally large projection after closing its inspector.
+			if (cached && !cached.cacheWhileHidden)
+				cached = undefined;
+			return [];
+		}
 		const signature = transcriptSignature(target);
 		if (cached?.signature === signature) return cached.items;
 		const items = reader(target.run, 160, target.stepIndex);
 		const stableItems = reuseStableItems(items, cached?.items);
-		cached = { signature, items: stableItems };
+		cached = { signature, items: stableItems, cacheWhileHidden: estimateParsedBytes(stableItems, MAX_INACTIVE_TRANSCRIPT_BYTES) <= MAX_INACTIVE_TRANSCRIPT_BYTES };
 		return stableItems;
 	};
 }

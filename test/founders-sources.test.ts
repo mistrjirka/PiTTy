@@ -14,7 +14,7 @@ const put = (file: string, text: string) => { fs.mkdirSync(path.dirname(file), {
 const putJson = (file: string, value: unknown) => put(file, JSON.stringify(value, null, 2) + "\n");
 const readJson = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-function initializeCache(directory: string, origin = "https://github.com/mistrjirka/PiTTy-Skills.git", ignoredBuild = "") {
+function initializeCache(directory: string, _origin = "https://github.com/mistrjirka/PiTTy-Skills.git", ignoredBuild = "") {
   const git = (args: string[]) => execFileSync("git", args, { cwd: directory, stdio: "pipe" });
   put(path.join(directory, ".gitignore"), "node_modules/\nlocal-notes.txt\n" + ignoredBuild);
   git(["init", "-q", "-b", "main"]);
@@ -22,7 +22,10 @@ function initializeCache(directory: string, origin = "https://github.com/mistrji
   const commit = () => git(["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
     "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "Fixture cache"]);
   commit();
+  const origin = directory + "-remote.git";
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin], { stdio: "pipe" });
   git(["remote", "add", "origin", origin]);
+  git(["push", "-q", "origin", "HEAD:refs/heads/main"]);
   git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
   git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
   git(["branch", "--set-upstream-to=origin/main", "main"]);

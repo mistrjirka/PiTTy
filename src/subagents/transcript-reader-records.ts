@@ -3,12 +3,13 @@
 import * as fs from "node:fs";
 import type { ConversationItem, SubagentRun, ToolItem } from "../types.ts";
 
-import { fileContentKey } from "./cache-key.ts";
+import { transcriptFileKey } from "./cache-key.ts";
+import { estimateParsedBytes } from "./byte-bounded-cache.ts";
 import { readSessionTail } from "./session-tail.ts";
 import type { ParsedTranscriptRecord } from "./transcript-records.ts";
 
 import {
-	MAX_TRANSCRIPT_RECORD_CACHE_ENTRIES,
+	MAX_TRANSCRIPT_RECORD_CACHE_BYTES,
 	normalized,
 	objectRecord,
 	subagentTranscriptPath,
@@ -117,28 +118,20 @@ export function readRecords(
 	} catch {
 		return [];
 	}
+	// Avoid reading the entire legacy artifact on every cache hit.
+	const key = transcriptFileKey(transcriptPath, stat);
+	if (key === undefined) return [];
+	const cached = transcriptRecordCache.get(transcriptPath);
+	if (cached?.key === key) return cached.records;
 	let content: string;
 	try {
 		content = fs.readFileSync(transcriptPath, "utf8");
 	} catch {
 		return [];
 	}
-	// Key on stat + content, not (mtimeMs, size): same-size rewrites inside
-	// one mtime tick must not serve the previous parse.
-	const key = fileContentKey(stat, content);
-	const cached = transcriptRecordCache.get(transcriptPath);
-	if (cached && cached.key === key) return cached.records;
 	const records = parseJsonlTail(content);
-	transcriptRecordCache.delete(transcriptPath);
-	transcriptRecordCache.set(transcriptPath, {
-		key,
-		records,
-	});
-	while (transcriptRecordCache.size > MAX_TRANSCRIPT_RECORD_CACHE_ENTRIES) {
-		const oldest = transcriptRecordCache.keys().next().value;
-		if (typeof oldest !== "string") break;
-		transcriptRecordCache.delete(oldest);
-	}
+	const entry = { key, records };
+	transcriptRecordCache.set(transcriptPath, entry, estimateParsedBytes(entry, MAX_TRANSCRIPT_RECORD_CACHE_BYTES));
 	return records;
 }
 

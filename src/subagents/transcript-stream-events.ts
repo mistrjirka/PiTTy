@@ -2,7 +2,8 @@
 
 import * as fs from "node:fs";
 import type { AssistantItem, ConversationItem } from "../types.ts";
-import { fileContentKey } from "./cache-key.ts";
+import { transcriptFileKey } from "./cache-key.ts";
+import { ByteBoundedCache, estimateParsedBytes } from "./byte-bounded-cache.ts";
 import type { ParsedTranscriptRecord } from "./transcript-records.ts";
 import {
 	MAX_SUBAGENT_SESSION_LINES,
@@ -59,9 +60,11 @@ export type ProfiledStreamCacheEntry = {
 	events: ProfiledStreamEvent[];
 };
 
-export const profiledStreamCache = new Map<string, ProfiledStreamCacheEntry>();
-
 export const MAX_PROFILED_STREAM_CACHE_ENTRIES = 64;
+export const MAX_PROFILED_STREAM_CACHE_BYTES = 16 * 1024 * 1024;
+export const profiledStreamCache = new ByteBoundedCache<ProfiledStreamCacheEntry>(
+	MAX_PROFILED_STREAM_CACHE_BYTES, MAX_PROFILED_STREAM_CACHE_ENTRIES,
+);
 
 export function isUnknownRecord(
 	value: unknown,
@@ -136,6 +139,10 @@ export function readProfiledStreamEvents(
 	} catch {
 		return [];
 	}
+	const key = transcriptFileKey(eventsPath, stat);
+	if (key === undefined) return [];
+	const cached = profiledStreamCache.get(eventsPath);
+	if (cached?.key === key) return cached.events;
 	let content: string;
 	try {
 		const fd = fs.openSync(eventsPath, "r");
@@ -156,9 +163,6 @@ export function readProfiledStreamEvents(
 	} catch {
 		return [];
 	}
-	const key = fileContentKey(stat, content);
-	const cached = profiledStreamCache.get(eventsPath);
-	if (cached && cached.key === key) return cached.events;
 	const lines = content.split("\n");
 	const events: ProfiledStreamEvent[] = [];
 	for (let index = 0; index < lines.length; index++) {
@@ -171,13 +175,8 @@ export function readProfiledStreamEvents(
 		)
 			events.push(event);
 	}
-	profiledStreamCache.delete(eventsPath);
-	profiledStreamCache.set(eventsPath, { key, events });
-	while (profiledStreamCache.size > MAX_PROFILED_STREAM_CACHE_ENTRIES) {
-		const oldest = profiledStreamCache.keys().next().value;
-		if (typeof oldest !== "string") break;
-		profiledStreamCache.delete(oldest);
-	}
+	const entry = { key, events };
+	profiledStreamCache.set(eventsPath, entry, estimateParsedBytes(entry, MAX_PROFILED_STREAM_CACHE_BYTES));
 	return events;
 }
 

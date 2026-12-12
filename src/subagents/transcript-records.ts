@@ -3,6 +3,7 @@
 import { normalizeResultDetails } from "../state/result-diff.ts";
 import type { SubagentRun, SubagentStep, ToolItem } from "../types.ts";
 import { stableHash } from "./cache-key.ts";
+import { ByteBoundedCache } from "./byte-bounded-cache.ts";
 
 export const MAX_SUBAGENT_SESSION_LINES = 700;
 
@@ -18,12 +19,11 @@ export type TranscriptRecordCacheEntry = {
 	records: ParsedTranscriptRecord[];
 };
 
-export const transcriptRecordCache = new Map<
-	string,
-	TranscriptRecordCacheEntry
->();
-
 export const MAX_TRANSCRIPT_RECORD_CACHE_ENTRIES = 128;
+export const MAX_TRANSCRIPT_RECORD_CACHE_BYTES = 32 * 1024 * 1024;
+export const transcriptRecordCache = new ByteBoundedCache<TranscriptRecordCacheEntry>(
+	MAX_TRANSCRIPT_RECORD_CACHE_BYTES, MAX_TRANSCRIPT_RECORD_CACHE_ENTRIES,
+);
 
 export function text(value: unknown): string {
 	return typeof value === "string" ? value : "";

@@ -189,14 +189,16 @@ function generatedLockMetadataOnly(directory, runGit) {
 // automatic refresh so direct cache edits and unpublished commits survive.
 function assertAutomaticUpdateSafe(entry, directory) {
   if (!directory || !sourceIdentity(entry.source)?.startsWith("git:")) return;
-  const runGit = (args) => spawnSync("git", args, { cwd: directory, encoding: "utf8", timeout: 10_000 });
+  const runGit = (args, timeout = 10_000) => spawnSync("git", args, {
+    cwd: directory, encoding: "utf8", timeout, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
   const status = runGit(["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=matching"]);
   // Match Pi's update target. A detached checkout or a branch tracking another
   // remote returns to origin's default branch when the user removes its pin.
   const upstream = runGit(["rev-parse", "--abbrev-ref", "@{upstream}"]);
   const target = upstream.status === 0 && upstream.stdout.trim().startsWith("origin/")
     ? "@{upstream}" : "origin/HEAD";
-  const ahead = runGit(["rev-list", "--count", target + "..HEAD"]);
+  let ahead = runGit(["rev-list", "--count", target + "..HEAD"]);
   if (status.error || status.status !== 0 || ahead.error || ahead.status !== 0)
     throw new Error("Cannot verify the cached Git checkout before updating " + entry.source +
       " at " + directory + ". No settings or agents were changed.");
@@ -209,6 +211,24 @@ function assertAutomaticUpdateSafe(entry, directory) {
       /^!! packages\/(?:doppelclaude|pi-doppelclaude)\/dist\/$/.test(line)) return false;
     return true;
   });
+  // A published commit can look unpublished when this cached origin reference
+  // is stale. Refresh only that reference before rejecting an otherwise clean
+  // checkout. Never reset, switch branches, or remove files during this check.
+  if (!changes.length && Number(ahead.stdout.trim()) > 0) {
+    const remoteRef = target === "@{upstream}"
+      ? "refs/remotes/" + upstream.stdout.trim()
+      : runGit(["symbolic-ref", "refs/remotes/origin/HEAD"]).stdout?.trim();
+    const prefix = "refs/remotes/origin/";
+    const branch = remoteRef?.startsWith(prefix) ? remoteRef.slice(prefix.length) : undefined;
+    if (branch && runGit(["check-ref-format", "refs/heads/" + branch]).status === 0) {
+      const fetched = runGit(["fetch", "--no-tags", "--no-write-fetch-head", "origin",
+        "+refs/heads/" + branch + ":" + remoteRef], 45_000);
+      if (fetched.status === 0 && !fetched.error) {
+        const verified = runGit(["rev-list", "--count", target + "..HEAD"]);
+        if (verified.status === 0 && !verified.error) ahead = verified;
+      }
+    }
+  }
   if (changes.length || Number(ahead.stdout.trim()) > 0)
     throw new Error("Cannot automatically update " + entry.source + ": the cached checkout at " +
       directory + " has local changes or unpublished commits. Preserve them in an editable checkout or fork first." +

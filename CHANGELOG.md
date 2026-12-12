@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.50
+
+- Defer persisted Python snapshots from 16 KiB instead of 256 KiB. Preserve exact state recovery, including session migration.
+- Bound parsed subagent transcript caches by estimated bytes and entry count, with LRU eviction and inexpensive cache-hit checks. Release unusually large closed inspector projections.
+- Refresh stale remote references before rejecting an otherwise clean published plugin checkout. Keep genuine local edits and unpublished commits protected.
+
 ## 1.2.49
 
 - Enforce the live 180-item transcript window on every active-runtime update, including managed queue and autonomous tool turns. Preserve explicitly loaded history until returning to the live tail.

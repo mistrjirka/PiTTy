@@ -1,4 +1,4 @@
-import type * as fs from "node:fs";
+import * as fs from "node:fs";
 
 /**
  * Content-stable hashing and file cache keys shared by the transcript,
@@ -61,4 +61,25 @@ export function fileTailKey(
 		tail = "unreadable";
 	}
 	return `${stat.mtimeMs}:${stat.size}:${ino}:${mtimeNs}:${stableHash(tail)}`;
+}
+
+/** Cheap cache-hit check for append-only transcripts. ctime also detects a
+ * rewrite outside the sampled tail even when the writer restores mtime.
+ * 256 KiB covers the original 65,536-character hash even for UTF-8 text. */
+export function transcriptFileKey(filePath: string, stat: fs.Stats): string | undefined {
+	if (!stat.isFile()) return undefined;
+	try {
+		const fd = fs.openSync(filePath, "r");
+		try {
+			const length = Math.min(stat.size, 256 * 1024);
+			const buffer = Buffer.allocUnsafe(length);
+			let read = 0;
+			while (read < length) {
+				const n = fs.readSync(fd, buffer, read, length - read, stat.size - length + read);
+				if (!n) return undefined;
+				read += n;
+			}
+			return `${stat.ctimeMs}:${fileContentKey(stat, buffer.toString("utf8"))}`;
+		} finally { fs.closeSync(fd); }
+	} catch { return undefined; }
 }
