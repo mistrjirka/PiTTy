@@ -114,7 +114,7 @@ export class SideQuestionSnapshots {
                 pendingMessagesOmitted: false,
             };
         }
-        if (runner?.hasHandlers("before_provider_request") || runner?.hasHandlers("before_provider_headers")) {
+        if (runner?.hasProviderTransformHooks()) {
             throw new Error("Side questions cannot safely replay custom provider payload or header hooks. Use a provider with a native side-question capability.");
         }
         if (reusable) {

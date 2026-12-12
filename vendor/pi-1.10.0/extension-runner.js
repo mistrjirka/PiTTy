@@ -89,6 +89,9 @@ export async function emitSessionShutdownEvent(extensionRunner, event) {
 function snapshotEventHandlers(extensions, event) {
     return extensions.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
 }
+function providerHookApplies(options, provider) {
+    return options?.kind !== "transform" || (provider !== undefined && options.providers.includes(provider));
+}
 function sameMessages(left, right) {
     return left.length === right.length && left.every((message, index) => message === right[index]);
 }
@@ -544,6 +547,20 @@ export class ExtensionRunner {
             const handlers = ext.handlers.get(eventType);
             if (handlers && handlers.length > 0) {
                 return true;
+            }
+        }
+        return false;
+    }
+    /** Whether an isolated request would omit an applicable payload or header transform. */
+    hasProviderTransformHooks() {
+        const provider = this.getModel()?.provider;
+        for (const ext of this.extensions) {
+            for (const event of ["before_provider_request", "before_provider_headers"]) {
+                for (const handler of ext.handlers.get(event) ?? []) {
+                    const options = handler.providerHookOptions;
+                    if (options?.kind !== "observer" && providerHookApplies(options, provider))
+                        return true;
+                }
             }
         }
         return false;
@@ -1150,6 +1167,8 @@ export class ExtensionRunner {
         let currentPayload = payload;
         for (const { ext, handlers } of snapshotEventHandlers(this.extensions, "before_provider_request")) {
             for (const handler of handlers) {
+                if (!providerHookApplies(handler.providerHookOptions, ctx.model?.provider))
+                    continue;
                 try {
                     const event = {
                         type: "before_provider_request",
@@ -1178,6 +1197,8 @@ export class ExtensionRunner {
         const ctx = this.createContext();
         for (const { ext, handlers } of snapshotEventHandlers(this.extensions, "before_provider_headers")) {
             for (const handler of handlers) {
+                if (!providerHookApplies(handler.providerHookOptions, ctx.model?.provider))
+                    continue;
                 try {
                     // Handlers mutate `headers` in place; the return value is ignored.
                     const event = {

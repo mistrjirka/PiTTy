@@ -20,7 +20,9 @@ type StoredMessage = { role: string; content: unknown };
 type RecordedRequest = {
   kind: string; number: number; messages: unknown[];
   sessionId?: string; disableContinuation?: boolean;
+  provider?: string; payload?: { pi_session_id?: string }; headers?: Record<string, string>;
 };
+type RecordedHook = { event: string; provider: string };
 
 class FixtureClient extends PiRpcClient {
   async rawMessages(): Promise<StoredMessage[]> {
@@ -38,7 +40,7 @@ async function waitFor(check: () => boolean | Promise<boolean>, label: string): 
   }
 }
 
-async function fixture() {
+async function fixture(options: { wireHooks?: boolean } = {}) {
   if (!executable || !existsSync(executable) || !btwExtension || !existsSync(btwExtension))
     throw new Error("Set PITTY_TEST_MANAGED_RUNTIME and PITTY_TEST_BTW_EXTENSION to built runtime and extension paths.");
   const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-managed-btw-"));
@@ -68,6 +70,7 @@ async function fixture() {
     env: {
       PI_CODING_AGENT_DIR: agentDirectory,
       PITTY_BTW_FIXTURE_DIR: directory,
+      PITTY_BTW_FIXTURE_WIRE_HOOKS: options.wireHooks ? "1" : "0",
       PITTY_DISABLE_FORK_CODE_TOOL: "1",
       XDG_STATE_HOME: path.join(directory, "state"),
     },
@@ -97,6 +100,10 @@ async function fixture() {
     text: () => [...widgets.extensionWidgets?.values() ?? []].flatMap((widget) => widget.lines).join("\n"),
     requests: async (): Promise<RecordedRequest[]> => (await readFile(path.join(directory, "requests.jsonl"), "utf8"))
       .trim().split("\n").map((line) => JSON.parse(line) as RecordedRequest),
+    hooks: async (): Promise<RecordedHook[]> => existsSync(path.join(directory, "hooks.jsonl"))
+      ? (await readFile(path.join(directory, "hooks.jsonl"), "utf8"))
+        .trim().split("\n").map((line) => JSON.parse(line) as RecordedHook)
+      : [],
   };
 }
 
@@ -144,6 +151,86 @@ run("managed BTW acknowledges while main is held, cancels independently, and lea
     expect(messages.filter((message) => message.role === "user")).toHaveLength(1);
     expect(JSON.stringify(messages)).not.toContain("SIDE ANSWER");
     expect(JSON.stringify(messages)).not.toContain("Cancel this question");
+  } finally {
+    await f.cleanup();
+  }
+}, 45_000);
+
+run("managed BTW skips observer and unrelated-provider hooks before and during main work", async () => {
+  const f = await fixture({ wireHooks: true });
+  try {
+    const initialHistory = await f.client.rawMessages();
+    await f.client.prompt("/btw Before any main request", "steer");
+    await waitFor(() => f.text().includes("SIDE ANSWER 1") || f.text().includes("cannot safely replay"), "first side answer");
+    expect(f.text()).toContain("SIDE ANSWER 1");
+    expect(await f.client.rawMessages()).toEqual(initialHistory);
+    expect(await f.hooks()).toEqual([]);
+    expect(existsSync(path.join(f.directory, "main-started"))).toBe(false);
+
+    await f.hold("main");
+    await f.client.prompt("Main work", "steer");
+    await f.started("main");
+    const mainHistory = await f.client.rawMessages();
+    const mainHooks = await f.hooks();
+    expect(mainHooks).toEqual([
+      { event: "headers-observer", provider: "pitty-btw-fixture" },
+      { event: "request-observer", provider: "pitty-btw-fixture" },
+    ]);
+
+    await f.client.prompt("/btw During main work", "steer");
+    await waitFor(() => f.text().includes("SIDE ANSWER 2"), "side answer during main");
+    expect((await f.client.getState()).isStreaming).toBe(true);
+    expect(await f.client.rawMessages()).toEqual(mainHistory);
+    expect((await f.client.getQueue()).messages).toEqual([]);
+    expect(await f.hooks()).toEqual(mainHooks);
+    const requests = await f.requests();
+    const main = requests.find((item) => item.kind === "main")!;
+    expect(requests.filter((item) => item.kind === "main")).toHaveLength(1);
+    expect(requests.filter((item) => item.kind === "aside")).toHaveLength(2);
+    for (const aside of requests.filter((item) => item.kind === "aside")) {
+      expect(aside.sessionId).toBe(main.sessionId);
+      expect(aside.disableContinuation).toBe(true);
+      expect(aside.payload?.pi_session_id).toBeUndefined();
+      expect(aside.headers?.["x-fixture-cursor"]).toBeUndefined();
+    }
+
+    await f.release("main");
+    await f.settled();
+    expect(await f.hooks()).toEqual([
+      ...mainHooks, { event: "response-observer", provider: "pitty-btw-fixture" },
+    ]);
+    const messages = await f.client.rawMessages();
+    expect(messages.filter((message) => message.role === "user")).toHaveLength(1);
+    expect(JSON.stringify(messages)).not.toContain("SIDE ANSWER");
+    expect(JSON.stringify(messages)).not.toContain("Before any main request");
+    expect(JSON.stringify(messages)).not.toContain("During main work");
+
+    // The scoped transformation still runs for a normal request to its own provider.
+    await f.client.setModel("cursor", "fixture");
+    await f.client.prompt("Cursor main work", "steer");
+    await waitFor(async () => (await f.requests()).filter((item) => item.kind === "main").length === 2, "Cursor request");
+    await f.settled();
+    const cursor = (await f.requests()).filter((item) => item.kind === "main").at(-1)!;
+    expect(cursor.provider).toBe("cursor");
+    expect(cursor.payload?.pi_session_id).toBe(cursor.sessionId);
+    expect(cursor.headers?.["x-fixture-cursor"]).toBe("present");
+    expect((await f.hooks()).filter((hook) => hook.provider === "cursor")).toEqual([
+      { event: "headers-observer", provider: "cursor" },
+      { event: "cursor-headers", provider: "cursor" },
+      { event: "request-observer", provider: "cursor" },
+      { event: "cursor-payload", provider: "cursor" },
+      { event: "response-observer", provider: "cursor" },
+    ]);
+
+    // A relevant transforming hook remains blocked for a side question.
+    const cursorHistory = await f.client.rawMessages();
+    const cursorHooks = await f.hooks();
+    const requestCount = (await f.requests()).length;
+    await f.client.prompt("/btw Cursor side question", "steer");
+    await waitFor(() => f.text().includes("cannot safely replay"), "relevant-hook refusal");
+    expect((await f.requests()).length).toBe(requestCount);
+    expect(await f.hooks()).toEqual(cursorHooks);
+    expect(await f.client.rawMessages()).toEqual(cursorHistory);
   } finally {
     await f.cleanup();
   }

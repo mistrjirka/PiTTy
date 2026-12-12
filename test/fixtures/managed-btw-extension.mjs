@@ -38,12 +38,15 @@ function request(kind, model, context, options) {
   queueMicrotask(async () => {
     stream.push({ type: "start", partial: { ...message, content: [] } });
     try {
+      const payload = { model: model.id, input: context.messages };
+      const sent = await options?.onPayload?.(payload, model) ?? payload;
       appendFileSync(path.join(directory, "requests.jsonl"), JSON.stringify({
-        kind, number, messages: context.messages, sessionId: options?.sessionId,
-        disableContinuation: options?.disableContinuation,
+        kind, number, provider: model.provider, messages: context.messages, sessionId: options?.sessionId,
+        disableContinuation: options?.disableContinuation, payload: sent, headers: options?.headers,
       }) + "\n");
       writeFileSync(path.join(directory, kind + "-started"), String(number));
       await gate(kind, options?.signal);
+      await options?.onResponse?.({ status: 200, headers: {} }, model);
       stream.push({ type: "text_start", contentIndex: 0, partial: message });
       stream.push({ type: "text_delta", contentIndex: 0, delta: message.content[0].text, partial: message });
       stream.push({ type: "text_end", contentIndex: 0, content: message.content[0].text, partial: message });
@@ -62,21 +65,41 @@ function request(kind, model, context, options) {
 }
 
 export default function (pi) {
+  const wireHooks = process.env.PITTY_BTW_FIXTURE_WIRE_HOOKS === "1";
+  if (wireHooks) {
+    const record = (event, ctx) => appendFileSync(path.join(directory, "hooks.jsonl"),
+      JSON.stringify({ event, provider: ctx.model?.provider }) + "\n");
+    pi.on("before_provider_request", (_event, ctx) => record("request-observer", ctx), { kind: "observer" });
+    pi.on("before_provider_headers", (_event, ctx) => record("headers-observer", ctx), { kind: "observer" });
+    pi.on("after_provider_response", (_event, ctx) => record("response-observer", ctx));
+    pi.on("before_provider_request", (event, ctx) => {
+      if (ctx.model?.provider !== "cursor") return;
+      record("cursor-payload", ctx);
+      event.payload.pi_session_id = ctx.sessionManager.getSessionId();
+    }, { kind: "transform", providers: ["cursor"] });
+    pi.on("before_provider_headers", (event, ctx) => {
+      if (ctx.model?.provider !== "cursor") return;
+      record("cursor-headers", ctx);
+      event.headers["x-fixture-cursor"] = "present";
+    }, { kind: "transform", providers: ["cursor"] });
+  }
   const main = (model, context, options) => request("main", model, context, options);
-  pi.registerProvider({
-    id: model.provider, name: "Offline BTW fixture", baseUrl: model.baseUrl,
+  const register = (selectedModel) => pi.registerProvider({
+    id: selectedModel.provider, name: "Offline BTW fixture", baseUrl: selectedModel.baseUrl,
     auth: { apiKey: {
       name: "Synthetic local fixture",
       check: async () => ({ type: "api_key", source: "fixture" }),
       resolve: async () => ({ auth: { apiKey: "fixture-never-sent" }, source: "fixture" }),
     } },
-    getModels: () => [model],
+    getModels: () => [selectedModel],
     refreshModels: async () => {},
     filterModels: (models) => models,
     stream: main,
     streamSimple: main,
     streamSideQuestion: (model, context, options) => request("aside", model, context, options),
   });
+  register(model);
+  if (wireHooks) register({ ...model, provider: "cursor" });
   pi.on("session_before_compact", async (event) => {
     writeFileSync(path.join(directory, "compaction-started"), "");
     await gate("compaction", event.signal);

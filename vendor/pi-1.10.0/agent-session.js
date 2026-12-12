@@ -1158,9 +1158,7 @@ export class AgentSession {
     }
     get compactionMethods() {
         const provider = this.model && this._modelRuntime.getProvider(this.model.provider);
-        const customWireHooks = !provider?.sideQuestionUsesLiveContext &&
-            (this._extensionRunner.hasHandlers("before_provider_request") ||
-                this._extensionRunner.hasHandlers("before_provider_headers"));
+        const customWireHooks = !provider?.sideQuestionUsesLiveContext && this._extensionRunner.hasProviderTransformHooks();
         const isolated = Boolean(provider?.streamSideQuestion) && !customWireHooks;
         const extension = Boolean(this._extensionRunner.getCommand("one-round-compaction"));
         return [
@@ -2660,8 +2658,7 @@ export class AgentSession {
             const provider = this._modelRuntime.getProvider(cacheRequest.model.provider);
             if (provider?.streamSideQuestion &&
                 !provider.sideQuestionUsesLiveContext &&
-                !this._extensionRunner.hasHandlers("before_provider_request") &&
-                !this._extensionRunner.hasHandlers("before_provider_headers")) {
+                !this._extensionRunner.hasProviderTransformHooks()) {
                 return compactCachedRequest(this._modelRuntime, cacheRequest, preparation, signal, customInstructions);
             }
         }

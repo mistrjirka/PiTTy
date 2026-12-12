@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.10.0",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "6edfa52ced72ae59794ce3b335dace2ee0d9bbac",
+    "forkCommit": "7d417dbfbb45cf83685306a19bf499634b7a689f",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -120,6 +120,11 @@
         "source": "vendor/pi-1.10.0/extension-types.js",
         "target": "dist/core/extensions/types.js",
         "originalSha256": "447039081a7808371e07d85bacc719a11eea7b66f291b9949de33ef952a809fc"
+      },
+      {
+        "source": "vendor/pi-1.10.0/extension-loader.js",
+        "target": "dist/core/extensions/loader.js",
+        "originalSha256": "2e70ac3372a837139221b994a99e8430e5ef36efc3dc3b8d21de1fe186bbc461"
       },
       {
         "source": "vendor/pi-1.10.0/extension-runner.js",
@@ -257,7 +262,7 @@
     "vendor/pi-1.10.0/session-manager.js": "d35112dbc074cdf44a6b13aacb627c2e27ccf901822b56a6da3eee30755fac5c",
     "vendor/pi-1.10.0/session-lazy-state.js": "15f51c4635ffd3b7b56a20d57e793c77e92854834af8768642da951641cdab69",
     "vendor/pi-1.10.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
-    "vendor/pi-1.10.0/agent-session.js": "a44928f91b66616cfe9f61f006bd91d50a1e2f4aa1e49248794717713f91b3d4",
+    "vendor/pi-1.10.0/agent-session.js": "64d498dd714c512998c57766ad5afc086bf28df0ac262c18378e9e59686241da",
     "vendor/pi-1.10.0/messages.js": "bb8cb1a4e504d6ee39297944c7da747d031105acdbf94d3ca0fc7769fb88c9c2",
     "vendor/pi-1.10.0/nested-tool-calls.js": "8743a69498e35df1249910626e53bf78105b439decb0c490ef933919edc6eb60",
     "vendor/pi-1.10.0/queued-input.js": "e09b1a23b3abbcdb4d9994231c4a3630738de1dd9d6d73041ddea3f951336c78",
@@ -266,7 +271,7 @@
     "vendor/pi-1.10.0/agent-loop.js": "2e8258e36e0000ab2720ba9a779f5c3e7e9fbfce868b42e3806123236a9600b3",
     "vendor/pi-1.10.0/agent-session-runtime.js": "fef446319aa26f34a8a28ecf3dccbe3c8493ca0397d1d0f928505d5a5bdd1e31",
     "vendor/pi-1.10.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
-    "vendor/pi-1.10.0/side-questions.js": "b418a7745508af442f905045ab850913657871114891bb398bc465d566e00b0c",
+    "vendor/pi-1.10.0/side-questions.js": "ad27bcde0eb0b101efe40d73e1546ba8535fa753a5b34d02f6e772d78f1faf47",
     "vendor/pi-1.10.0/cache-compaction.js": "1bd61d03aa2cf5b420fc608fa58139af8333228243f0ef3af58183311dc78f26",
     "vendor/pi-1.10.0/cache-warmer.js": "0d9528b655cd5ee8114cb1b46714bd3a3e64d86b6118bc6991286693852519ef",
     "vendor/pi-1.10.0/provider-usage.js": "f74d8d8354acb053f4aa277de0527c8acf26ab99f45b5d53dab1629344bd3b96",
@@ -277,14 +282,15 @@
     "vendor/pi-1.10.0/status-indicator.js": "0273fa7ca1dc4930e653f145371fa90fe7ea91f1d67aadd5059c61b61b54dbfe",
     "vendor/pi-1.10.0/sdk.js": "d3a3d66a933aa2aa5b06785101999be5c6a2f5a3cf363b0db9ddd45a75acdfd8",
     "vendor/pi-1.10.0/extension-types.js": "6ceb3e6ab787d0bd1585051e1c240a90b9c153bcedcc9030f59ccf3f3d595ea1",
-    "vendor/pi-1.10.0/extension-runner.js": "3530b9da944839f3e403085fabc72ac02fd8f298003570821cb14fd84adbf1af",
+    "vendor/pi-1.10.0/extension-runner.js": "6d3a475a2014890139d012b28705b478407119de844b1579a9901b5b3440ab80",
     "vendor/pi-1.10.0/model-runtime.js": "72c8bdce2dbe4872518e54aaa9785ea1bfbb086edf6ab5424af8615f8b9d493b",
     "vendor/pi-1.10.0/model-registry.js": "f06cd9e5c38054ea642652cb0118d2dbb5c0b40688900b6845934b1718b95014",
     "vendor/pi-1.10.0/provider-composer.js": "17c158a02321b219db11d46e9a3381aeef5e8dd992a97002d2c37bda33e55987",
     "vendor/pi-1.10.0/ai-models.js": "b0bf54b71973473cc6bb154018cf0dfda4f776b389ec4bc5e973007bc1cb9b58",
     "vendor/pi-1.10.0/ai-providers-all.js": "d265d758fa89cb733f851c3b4f0fd10fcc3c612113ebf5d6ff6eacf36fc76d19",
     "vendor/pi-1.10.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
-    "vendor/pi-1.10.0/settings.schema.json": "fab195db60c44f305300321451bbf09e6203fdfb130837e2448eb22e0e426f68"
+    "vendor/pi-1.10.0/settings.schema.json": "fab195db60c44f305300321451bbf09e6203fdfb130837e2448eb22e0e426f68",
+    "vendor/pi-1.10.0/extension-loader.js": "4a6980c2c4da049286a4fe3ce5a4be85d4794b507fb7508175e2958bb61d577b"
   },
   "monty": {
     "version": "1.0.0",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.47
+
+- Allow `/btw` with declared request observers and hooks scoped to other providers. Preserve main-request observers, separate cancellation, and rejection of applicable request transformations.
+- Include the extension loader in the managed runtime so provider-hook declarations survive installed RPC loading.
+- Add bundled-runtime coverage for side questions before the first main request and during active work with provider hooks enabled.
+
 ## 1.2.46
 
 - Update managed Pi to upstream stable 1.10.0, retaining PiTTy fork patches and the exact verified Code Tool runtime.

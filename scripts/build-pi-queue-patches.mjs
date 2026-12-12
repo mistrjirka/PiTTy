@@ -65,6 +65,7 @@ const modules = [
 	["packages/coding-agent/src/modes/interactive/components/status-indicator.ts", "dist/modes/interactive/components/status-indicator.js", "status-indicator.js"],
 	["packages/coding-agent/src/core/sdk.ts", "dist/core/sdk.js", "sdk.js"],
 	["packages/coding-agent/src/core/extensions/types.ts", "dist/core/extensions/types.js", "extension-types.js"],
+	["packages/coding-agent/src/core/extensions/loader.ts", "dist/core/extensions/loader.js", "extension-loader.js"],
 	["packages/coding-agent/src/core/extensions/runner.ts", "dist/core/extensions/runner.js", "extension-runner.js"],
 	["packages/coding-agent/src/core/model-runtime.ts", "dist/core/model-runtime.js", "model-runtime.js"],
 	["packages/coding-agent/src/core/model-registry.ts", "dist/core/model-registry.js", "model-registry.js"],
