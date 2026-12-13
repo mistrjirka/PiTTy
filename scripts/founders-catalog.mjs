@@ -9,13 +9,13 @@ export const FOUNDERS_PACKAGES = [
   {
     id: "compaction", source: "git:github.com/mistrjirka/pi-one-round-compaction",
     names: ["pi-one-round-compaction"], files: ["src/index.ts", "src/method-selection.ts", "src/context-budget.ts"],
-    minimumVersion: { source: "git:github.com/mistrjirka/pi-one-round-compaction", version: "0.4.7" },
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-one-round-compaction", version: "0.4.9" },
     replaces: ["npm:pi-one-round-compaction", "npm:pi-smart-compact"],
   },
   {
     id: "memory", source: "git:github.com/mistrjirka/pi-eigen-memory",
     names: ["pi-hermes-memory"], files: ["src/index.ts"],
-    minimumVersion: { source: "git:github.com/mistrjirka/pi-eigen-memory", version: "0.12.1" },
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-eigen-memory", version: "0.13.0" },
     replaces: ["npm:pi-hermes-memory", "git:github.com/chandra447/pi-hermes-memory"],
   },
   {

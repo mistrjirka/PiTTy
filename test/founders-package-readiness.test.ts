@@ -49,10 +49,21 @@ test.each([
   ["memory", "0.12.0", false],
   ["memory", "0.12.0+local", false],
   ["memory", "0.12.1-rc.1", false],
-  ["memory", "0.12.1", true],
-  ["memory", "0.12.1+local", true],
+  ["memory", "0.12.1", false],
+  ["memory", "0.12.1+local", false],
+  ["memory", "0.12.9", false],
+  ["memory", "0.13.0-rc.1", false],
   ["memory", "0.13.0", true],
+  ["memory", "0.13.0+local", true],
+  ["memory", "0.14.0", true],
   ["memory", "invalid", false],
+  ["compaction", "0.4.7", false],
+  ["compaction", "0.4.8", false],
+  ["compaction", "0.4.9-rc.1", false],
+  ["compaction", "0.4.9", true],
+  ["compaction", "0.4.9+local", true],
+  ["compaction", "0.5.0", true],
+  ["compaction", "invalid", false],
 ] as const)("maintained %s package version %s", (id, version, expected) => {
   const entry = foundersCatalog().find((candidate) => candidate.id === id)!;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pitty-package-readiness-"));
@@ -64,7 +75,7 @@ test.each([
   }
   expect(packageReady(entry, root)).toBe(expected);
   // Case and transport aliases identify the same maintained package.
-  const repository = { skills: "PiTTy-Skills", subagents: "pi-subagent", memory: "pi-eigen-memory" }[id];
+  const repository = { skills: "PiTTy-Skills", subagents: "pi-subagent", memory: "pi-eigen-memory", compaction: "pi-one-round-compaction" }[id];
   const source = "git:git@github.com:MISTRJIRKA/" + repository + ".git";
   expect(packageReady({ ...entry, source }, root)).toBe(expected);
   // A deliberate Git ref can retain its older compatible API and content.
