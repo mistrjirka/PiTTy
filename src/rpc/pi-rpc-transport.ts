@@ -277,6 +277,21 @@ export abstract class PiRpcTransport extends EventEmitter {
 		}
 		this.startupArgs = [...nextArgs, "--session", authoritativeSession];
 		await this.start();
+		try {
+			// Extension loading can outlast start()'s early-exit grace period.
+			// Use the same startup allowance as initial session hydration.
+			await this.getState(240_000);
+		} catch (error) {
+			const exited = !this.child;
+			await this.stop();
+			if (exited) {
+				throw new Error(
+					`Pi exited during startup: ${error instanceof Error ? error.message : String(error)}`,
+					{ cause: error },
+				);
+			}
+			throw error;
+		}
 	}
 
 	onEvent(listener: (event: PiEvent, receivedAt?: number) => void): () => void {

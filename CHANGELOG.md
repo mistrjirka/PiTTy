@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Wait for a restarted Pi process to answer before reporting success. Report delayed startup failures and keep explicit recovery available.
 - Reconcile old questions with later user answers in native and cache-aware compaction. Preserve each current decision, its scope and available source reference, and defer questions outside current work.
 - Update split-turn checkpoints as one current state so an answered question is not kept beside a newer answer. Keep existing session records and compaction settings compatible.
 

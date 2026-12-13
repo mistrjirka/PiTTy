@@ -6,7 +6,11 @@ import path from "node:path";
 
 const restartFailureFile = process.env.MOCK_RESTART_FAILURE_FILE;
 if (restartFailureFile) {
-  if (fs.existsSync(restartFailureFile)) process.exit(23);
+  if (fs.existsSync(restartFailureFile)) {
+    const failureDelayMs = Number(process.env.MOCK_RESTART_FAILURE_DELAY_MS ?? 0);
+    if (failureDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, failureDelayMs));
+    process.exit(23);
+  }
   fs.writeFileSync(restartFailureFile, "started");
 }
 const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);

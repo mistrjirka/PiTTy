@@ -195,20 +195,36 @@ describe("PiRpcClient", () => {
     expect(await childConfigDir()).toBeNull();
   });
 
-  test("reports restart failure while allowing explicit recovery", async () => {
-    const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-rpc-restart-"));
-    const client = new PiRpcClient({ cwd: process.cwd(), executable: path.resolve("scripts/mock-pi-rpc.mjs"), env: { MOCK_RESTART_FAILURE_FILE: path.join(directory, "started") } });
-    clients.push(client);
-    const runtime = createTabRuntime({ id: "restart", cwd: process.cwd(), client });
-    await client.start();
-    runtime.extensionWidgets?.set("old process", { key: "old process", lines: ["stale"], placement: "aboveEditor" });
-    let widgetsAtStop: number | undefined;
-    client.on("stopped", () => { widgetsAtStop = runtime.extensionWidgets?.size; });
-    await expect(client.restart("/tmp/current-session.jsonl")).rejects.toThrow("Pi exited during startup");
-    expect(widgetsAtStop).toBe(0);
-    expect(runtime.extensionWidgets?.size).toBe(0);
-    await rm(directory, { recursive: true, force: true });
-  });
+  for (const failureDelayMs of [0, 350]) {
+    test(`reports restart failure while allowing explicit recovery (${failureDelayMs} ms failure delay)`, async () => {
+      const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-rpc-restart-"));
+      const failureFile = path.join(directory, "started");
+      const client = new PiRpcClient({
+        cwd: process.cwd(), executable: path.resolve("scripts/mock-pi-rpc.mjs"),
+        env: { MOCK_RESTART_FAILURE_FILE: failureFile, MOCK_RESTART_FAILURE_DELAY_MS: String(failureDelayMs) },
+      });
+      clients.push(client);
+      try {
+        const runtime = createTabRuntime({ id: "restart", cwd: process.cwd(), client });
+        await client.start();
+        // start() only spawns the process. Wait for the first child to create
+        // its failure marker before restarting it, including on slow CI hosts.
+        await client.getState();
+        runtime.extensionWidgets?.set("old process", { key: "old process", lines: ["stale"], placement: "aboveEditor" });
+        let widgetsAtStop: number | undefined;
+        client.on("stopped", () => { widgetsAtStop = runtime.extensionWidgets?.size; });
+        await expect(client.restart("/tmp/current-session.jsonl")).rejects.toThrow("Pi exited during startup");
+        expect(widgetsAtStop).toBe(0);
+        expect(runtime.extensionWidgets?.size).toBe(0);
+        expect(client.getProcessPid()).toBeUndefined();
+        await rm(failureFile);
+        await client.restart("/tmp/current-session.jsonl");
+        expect((await client.getState()).sessionFile).toBe("/tmp/current-session.jsonl");
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+  }
 
   test("switches sessions and reports Pi cancellation", async () => {
     const client = new PiRpcClient({ cwd: process.cwd(), executable: path.resolve("scripts/mock-pi-rpc.mjs") });
