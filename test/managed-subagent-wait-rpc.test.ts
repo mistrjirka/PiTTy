@@ -14,6 +14,7 @@ import type { PiEvent, ToolItem, RpcCommand } from "../src/types.ts";
 
 const executable = process.env.PITTY_TEST_MANAGED_RUNTIME;
 const subagentExtension = process.env.PITTY_TEST_SUBAGENT_EXTENSION;
+const backgroundExtension = process.env.PITTY_TEST_BG_BASH_EXTENSION;
 const integrationTest = executable && subagentExtension ? test : test.skip;
 
 type Message = {
@@ -55,7 +56,7 @@ async function records<T>(file: string): Promise<T[]> {
   return (await readFile(file, "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as T);
 }
 
-async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boolean } = {}) {
+async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boolean; backgroundChild?: boolean } = {}) {
   if (!executable || !existsSync(executable) || !subagentExtension || !existsSync(subagentExtension)) {
     throw new Error("PITTY_TEST_MANAGED_RUNTIME and PITTY_TEST_SUBAGENT_EXTENSION must point to existing implementations.");
   }
@@ -78,12 +79,16 @@ async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boo
     packages: [], compaction: { enabled: false }, retry: { enabled: false },
     // Managed children load the normal user configuration rather than the
     // fixture PATH shim. Give both paths the same offline provider.
-    extensions: [subagentExtension, path.join(directory, "provider.mjs"), ...(options.codeChild ? [codeExtension] : [])],
+    extensions: [subagentExtension, path.join(directory, "provider.mjs"), ...(options.codeChild ? [codeExtension] : []), ...(options.backgroundChild ? [backgroundExtension] : [])],
     subagentProfiles: { builtinAgents: "none" },
   }));
   await writeFile(path.join(agentDirectory, "agents", "fixture-child.md"),
     "---\nname: fixture-child\ndescription: Offline wait fixture\nallowed_subagents: []\n---\nWait for the fixture gate.\n");
 
+  if (options.backgroundChild) {
+    if (!backgroundExtension || !existsSync(backgroundExtension)) throw new Error("Missing real background extension.");
+    await writeFile(path.join(directory, "command.mjs"), await readFile(path.join(import.meta.dir, "fixtures", "managed-foreground-command.mjs")));
+  }
   const helper = pathToFileURL(path.join(runtimeRoot, "node_modules", "@earendil-works", "pi-ai", "dist", "compat.js")).href;
   const provider = path.join(directory, "provider.mjs");
   await writeFile(provider, (await readFile(path.join(import.meta.dir, "fixtures", "managed-subagent-wait-extension.mjs"), "utf8"))
@@ -119,6 +124,11 @@ async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boo
       PITTY_SUBAGENT_TEST_PROVIDER: provider,
       PITTY_SUBAGENT_TEST_CODE_EXTENSION: codeExtension,
       PITTY_SUBAGENT_CODE_CHILD: options.codeChild ? "1" : "",
+      PITTY_SUBAGENT_BASH_CHILD: options.backgroundChild ? "1" : "",
+      ...(options.backgroundChild ? {
+        PITTY_APP_ROOT: path.resolve(import.meta.dir, ".."),
+        PITTY_FORK_RUNTIME_DIR: path.dirname(runtimeRoot),
+      } : {}),
       PITTY_SUBAGENT_YIELD_CODE: options.yieldCodeOnSteering ? "1" : "",
       PITTY_DISABLE_FORK_CODE_TOOL: "1",
     },
@@ -128,6 +138,7 @@ async function fixture(options: { codeChild?: boolean; yieldCodeOnSteering?: boo
   client.onEvent((event) => events.push(event as ToolEvent));
   const cleanup = async () => {
     await writeFile(path.join(directory, "child-release"), "");
+    if (options.backgroundChild) await writeFile(path.join(directory, "command-release"), "");
     await client.stop();
     await rm(directory, { recursive: true, force: true });
   };
@@ -409,4 +420,48 @@ integrationTest("real managed child exposes a live transcript and final status t
     else process.env.PI_PITTY_PROFILED_ROOT = previous;
     await f.cleanup();
   }
+}, 60_000);
+
+
+(executable && subagentExtension && backgroundExtension ? test : test.skip)("agent_send backgrounds the original child command and keeps the child resident through its result", async () => {
+  const f = await fixture({ backgroundChild: true });
+  try {
+    await f.client.prompt("Spawn the child running a shell command", "steer", "bash-child-start");
+    await f.started("fixture-wait-1");
+    await waitFor(() => existsSync(path.join(f.directory, "command-started")), "foreground child command");
+    const child = JSON.parse(await readFile(path.join(f.directory, "child-started.json"), "utf8")) as { pid: number; agentId: string };
+    const pid = Number(await readFile(path.join(f.directory, "command-started"), "utf8"));
+    const statusPath = f.ended("fixture-spawn-1")[0]?.result?.details?.statusPath;
+    expect(statusPath).toBeTruthy();
+    const status = async () => JSON.parse(await readFile(statusPath!, "utf8")) as { state: string };
+    const send = async (id: string, message: string) => {
+      await writeFile(path.join(f.directory, "next-action.json"), JSON.stringify({
+        type: "toolCall", id, name: "agent_send", arguments: { to: child.agentId, message },
+      }));
+      await f.client.prompt("Send correction to the same child: " + id, "steer", id + "-user");
+      await waitFor(() => f.ended(id).length === 1, "parent agent_send result");
+      expect(f.ended(id)[0]?.isError).toBe(false);
+      await f.settled();
+    };
+    const started = Date.now();
+    await send("steer-bash-one", "Acknowledge this correction now.");
+    await waitFor(() => existsSync(path.join(f.directory, "child-correction-answered")), "child acknowledged while bash still runs");
+    console.log("Child shell steering latency: " + (Date.now() - started) + " ms");
+    expect(processAlive(pid)).toBe(true);
+    expect((await status()).state).toBe("running");
+    expect(existsSync(path.join(f.directory, "command-completed"))).toBe(false);
+    const contexts = await records<Message[]>(path.join(f.directory, "child-contexts.jsonl"));
+    const bashResults = contexts.flatMap(messages => messages.filter(m => m.role === "toolResult" && m.toolCallId === "child-bash").map(text));
+    expect(bashResults.some(t => t.includes("A new user message arrived") && t.includes("background as task bg-"))).toBe(true);
+    await send("steer-bash-two", "Acknowledge the second correction without restarting the command.");
+    await waitFor(async () => (await records<Message[]>(path.join(f.directory, "child-contexts.jsonl"))).some(messages => messages.some(m => text(m).includes("second correction"))), "second steering during completion guard");
+    expect(processAlive(pid)).toBe(true);
+    expect((await status()).state).toBe("running");
+    await writeFile(path.join(f.directory, "command-release"), "");
+    await waitFor(() => existsSync(path.join(f.directory, "command-completed")), "original command completion");
+    await waitFor(() => existsSync(path.join(f.directory, "child-background-observed")), "child saw completion");
+    await waitFor(async () => (await status()).state === "completed", "child completed after background work");
+    await waitFor(() => !processAlive(child.pid), "child exited safely");
+    expect((await readFile(path.join(f.directory, "command-launches"), "utf8")).trim().split("\n")).toEqual([String(pid)]);
+  } finally { await f.cleanup(); }
 }, 60_000);

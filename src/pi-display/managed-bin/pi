@@ -1,6 +1,12 @@
 #!/bin/sh
 # Descendants of a managed PiTTy session must launch the same Pi and loaders.
 set -eu
+# pi-subagent launches its own RPC process, not PiTTy's root argv. Give it
+# the same input-promotion adapter and the child-only completion guard.
+if [ -n "${PI_SUBAGENT_AGENT_ID:-}" ] && [ "${1:-}" = "--mode" ] && [ "${2:-}" = "rpc" ]; then
+    extensions=$(CDPATH= cd -- "$(dirname -- "$0")/../../pi-extensions" && pwd)
+    set -- "$@" --extension "$extensions/bg-input-promotion.mjs"
+fi
 set -- "${PITTY_CHILD_PI_ENTRY:?missing managed Pi entrypoint}" "$@"
 if [ -n "${PITTY_CHILD_PI_DISPLAY_LOADER:-}" ]; then
     set -- "--import=$PITTY_CHILD_PI_DISPLAY_LOADER" "$@"

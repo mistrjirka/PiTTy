@@ -136,6 +136,12 @@ describe("Pi command resolution", () => {
 				"--import=/code loader.mjs", "--import=/display loader.mjs", managed.piExecutable,
 				"--mode", "rpc", "a b", "$literal",
 			]);
+			const worker = spawnSync("pi", ["--mode", "rpc", "a b"], { env: { ...process.env, ...child, PI_SUBAGENT_AGENT_ID: "worker" }, encoding: "utf8" });
+			expect(worker.status).toBe(0);
+			expect(worker.stdout.trimEnd().split("\n")).toEqual([
+				"--import=/code loader.mjs", "--import=/display loader.mjs", managed.piExecutable,
+				"--mode", "rpc", "a b", "--extension", path.resolve("src/pi-extensions/bg-input-promotion.mjs"),
+			]);
 		} finally {
 			rmSync(directory, { recursive: true, force: true });
 		}

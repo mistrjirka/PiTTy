@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import backgroundInputPromotion, { promoteForegroundCommands } from "../src/pi-extensions/bg-input-promotion.mjs";
+import backgroundInputPromotion, { awaitChildBackgroundWork, promoteForegroundCommands } from "../src/pi-extensions/bg-input-promotion.mjs";
 
 const KEY = Symbol.for("pi-bg-bash.registry");
 const SESSIONS = Symbol.for("pi-bg-bash.sessions");
@@ -191,5 +191,52 @@ describe("background handoff after accepted input", () => {
 			});
 			assert.equal(run.task.deadline, undefined);
 		}
+	});
+});
+
+
+describe("subagent background settlement", () => {
+	function runningTask(id, ownerSessionId = SESSION) {
+		return { id, ownerSessionId, state: "running", notified: false };
+	}
+	it("waits through exit until the terminal notification is queued", async () => {
+		const state = registry();
+		const task = runningTask("bg-1");
+		state.tasks.set(task.id, task);
+		let ticks = 0;
+		await awaitChildBackgroundWork(state, state.ctx, async () => {
+			ticks++;
+			if (ticks === 1) task.state = "exited";
+			if (ticks === 2) task.notified = true;
+			assert.ok(ticks <= 2);
+		});
+		assert.equal(ticks, 2);
+	});
+	it("lets parent input through without killing or collecting the job", async () => {
+		const state = registry();
+		const task = runningTask("bg-1");
+		state.tasks.set(task.id, task);
+		let pending = false;
+		state.ctx.hasPendingMessages = () => pending;
+		await awaitChildBackgroundWork(state, state.ctx, async () => { pending = true; });
+		assert.equal(task.state, "running");
+	});
+	it("releases a completed job's notification without waiting for unrelated work", async () => {
+		const state = registry();
+		const first = runningTask("bg-1");
+		const second = runningTask("bg-2");
+		state.tasks.set(first.id, first);
+		state.tasks.set(second.id, second);
+		await awaitChildBackgroundWork(state, state.ctx, async () => { first.state = "exited"; first.notified = true; });
+		assert.equal(second.state, "running");
+	});
+	it("does not wait on other sessions or an aborted turn", async () => {
+		const state = registry();
+		state.tasks.set("bg-1", runningTask("bg-1", "other-session"));
+		const noSleep = () => { throw Error("unexpected wait"); };
+		await awaitChildBackgroundWork(state, state.ctx, noSleep);
+		state.tasks.set("bg-2", runningTask("bg-2"));
+		state.ctx.signal = AbortSignal.abort();
+		await awaitChildBackgroundWork(state, state.ctx, noSleep);
 	});
 });

@@ -30,8 +30,45 @@ function preserveExecutionDeadline(task, input) {
 	if (task.deadline === undefined || deadline < task.deadline) task.deadline = deadline;
 }
 
+// A child cannot report successful completion while its session-owned shell
+// tasks still need to run. Otherwise a non-resident child is closed by the
+// parent and pi-bg-bash kills its process groups on session shutdown.
+// A new input or terminal notification must release this wait, so independent
+// tasks and parent instructions are still processed without waiting for all jobs.
+export async function awaitChildBackgroundWork(registry, ctx, sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))) {
+	const sessionId = ctx.sessionManager.getSessionId();
+	if (!registry || !(registry.tasks instanceof Map)) return;
+	const pending = () => [...registry.tasks.values()].filter(task =>
+		task.ownerSessionId === sessionId && (task.state === "running" || !task.notified));
+	const initial = pending();
+	if (!initial.length) return;
+	while (!ctx.signal?.aborted && !registry.ending && !ctx.hasPendingMessages?.()) {
+		// The plugin sends the terminal notification when it marks notified.
+		// Yield to its queued continuation instead of delaying it behind other jobs.
+		if (initial.some(task => task.state !== "running" && task.notified) || !pending().length) return;
+		await sleep(100);
+	}
+}
+
 export default function backgroundInputPromotion(pi) {
 	const promoted = new Map();
+	if (process.env.PI_SUBAGENT_AGENT_ID) {
+		pi.on("before_agent_start", (event) => {
+			const tools = pi.getAllTools?.() ?? [];
+			if (!tools.some(tool => tool.name === "bash") || !tools.some(tool => tool.name === "bash_output")) return;
+			const hasWait = tools.some(tool => tool.name === "bash_wait");
+			if (event.systemPromptOptions?.sections) event.systemPromptOptions.sections.subagent_background =
+				"For builds, tests, training, remote commands and other potentially slow shell work, use bash with background:true by default. " +
+				"Keep brief inspections foreground. A parent instruction can move an active command to the background; do not restart it. " +
+				"Do not report work complete until required background results are processed. " +
+				(hasWait ? "Use bash_wait for dependent work; do not sleep or poll." : "Continue independent work and wait for automatic completion notifications.") +
+				" Do not set hold:true unless a completion host is explicitly configured.";
+		});
+		pi.on("agent_before_settle", async (event, ctx) => {
+			if (event.outcome !== "completed") return;
+			await awaitChildBackgroundWork(backgroundRegistry(ctx.sessionManager.getSessionId()), ctx);
+		});
+	}
 	let lastSessionId;
 	pi.on("input_queued", async (event, ctx) => {
 		if (event.source !== "rpc") return;

@@ -9,6 +9,7 @@ if (!directory) throw new Error("PITTY_SUBAGENT_FIXTURE_DIR is required.");
 const childId = process.env.PI_SUBAGENT_AGENT_ID;
 const child = Boolean(childId);
 const codeChild = process.env.PITTY_SUBAGENT_CODE_CHILD === "1";
+const bashChild = process.env.PITTY_SUBAGENT_BASH_CHILD === "1";
 const yieldCode = process.env.PITTY_SUBAGENT_YIELD_CODE === "1";
 
 function text(message) {
@@ -57,7 +58,11 @@ export default function (pi) {
         stopReason: "stop", timestamp: Date.now(),
       };
       let call;
-      if (child && codeChild && childStage++ === 0) {
+      if (child && bashChild && childStage++ === 0) {
+        call = { type: "toolCall", id: "child-bash", name: "bash", arguments: {
+          command: "node " + JSON.stringify(path.join(directory, "command.mjs")), timeout: 40,
+        } };
+      } else if (child && codeChild && childStage++ === 0) {
         call = { type: "toolCall", id: "child-code", name: "code", arguments: {
           code: 'written = write("late-edit.txt", "written exactly once")' +
             (yieldCode ? '\nread("must-not-run.txt")' : '') + '\nprint(written)',
@@ -98,7 +103,7 @@ export default function (pi) {
           stream.push({ type: "start", partial: { ...message, content: [] } });
           if (child) {
             writeFileSync(path.join(directory, "child-started.json"), JSON.stringify({ pid: process.pid, agentId: childId }));
-            if (!codeChild) {
+            if (!codeChild && !bashChild) {
               stream.push({ type: "text_start", contentIndex: 0, partial: { ...message, content: [{ type: "text", text: "" }] } });
               stream.push({ type: "text_delta", contentIndex: 0, delta: "Original child", partial: { ...message, content: [{ type: "text", text: "Original child" }] } });
               await waitForRelease(options?.signal);
@@ -107,6 +112,8 @@ export default function (pi) {
               writeFileSync(path.join(directory, "child-completed"), String(process.pid));
             } else if (!call) {
               writeFileSync(path.join(directory, "child-correction-answered"), String(process.pid));
+              if (bashChild && context.messages.some(m => m.role === "user" && /Background task bg-\d+ finished:/.test(text(m))))
+                writeFileSync(path.join(directory, "child-background-observed"), String(process.pid));
             }
           }
           if (!child && !call) waitingRequestSignal?.throwIfAborted();
