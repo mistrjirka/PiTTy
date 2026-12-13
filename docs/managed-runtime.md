@@ -8,7 +8,7 @@ The installer checks the original module hashes before copying patches. Each dec
 
 Starting with v0.7.8, `pitty upgrade` stages a compatible Pi fork alongside the PiTTy update. On the next `pitty` launch, the update activates and PiTTy automatically uses its private fork. **No separate install command, configuration migration, or global Pi replacement is needed.** This also applies to a fresh PiTTy installation.
 
-The bundled patch currently targets **Pi 1.9.0** and **pi-code-tool 0.6.2**. For these exact installed versions, PiTTy copies Pi and its dependencies to its own `fork-runtime/` directory and applies the tested session-memory, pending-message queue, and Python tool-dispatch patches. The existing `~/.pi/agent/settings.json`, credentials, installed packages, extensions and session files stay in place. The existing code-tool extension is redirected only inside the PiTTy child process, without modifying its original file or auto-approve behavior.
+The bundled patch currently targets **Pi 1.10.0** and **pi-code-tool 0.6.2**. For these exact installed versions, PiTTy copies Pi and its dependencies to its own `fork-runtime/` directory and applies the tested session-memory, pending-message queue, and Python tool-dispatch patches. The existing `~/.pi/agent/settings.json`, credentials, installed packages, extensions and session files stay in place. The existing code-tool extension is redirected only inside the PiTTy child process, without modifying its original file or auto-approve behavior.
 
 Python helpers use the tools enabled in the current Pi session, including their extension overrides, validation, and cancellation. The default helper set is `read`, `bash`, `edit`, and `write`. Enable `find`, `grep`, or `ls` in Pi's tool selection before using those helpers. Existing code-tool approval settings still apply.
 
@@ -19,6 +19,20 @@ Old snapshots did not record direct file-read contents. Their conversion reads t
 If the installed Pi or code-tool differs from the verified versions, PiTTy uses the unchanged global Pi and reports why. This does not block the PiTTy update. The managed fork is currently supported on Linux and macOS. To opt out, run `PITTY_USE_UPSTREAM_PI=1 pitty`; `PI_BIN=/path/to/pi` and `pitty --pi /path/to/pi` also override automatic selection.
 
 For local source builds with matching upstream packages, run `npm run install:fork-runtime` once to prepare the managed runtime. The installer does not modify any global Pi configuration.
+
+## Compact tool instructions
+
+Starting with v1.2.54, native tool declarations carry tool names, descriptions and schemas without an automatically generated duplicate tool directory in the prompt. Routing guidelines, explicit custom tool sections and codemode discovery remain available. Eigen Memory 0.12.1 supplies its shared write instructions once when at least one memory-write tool is active.
+
+Restart PiTTy to load the updated runtime and extensions. An existing conversation can retain the old instructions in its cached history. Compact it or start a new conversation to obtain the full prompt reduction.
+
+The packaged prompt integration check also verifies native tool execution and custom prompts:
+
+```sh
+PITTY_TEST_MANAGED_RUNTIME="$PWD/fork-runtime/pi/dist/cli.js" \
+PITTY_TEST_MEMORY_EXTENSION="/path/to/pi-eigen-memory/src/index.ts" \
+  bun test --conditions=browser test/managed-prompt-overhead-rpc.test.ts
+```
 
 ## Cache-preserving steering and code output
 
@@ -52,7 +66,7 @@ node scripts/build-pi-queue-patches.mjs \
   --upstream-pi-root /path/to/installed/pi-coding-agent
 ```
 
-This rebuilds the declared Pi modules, including the session-memory, queue and side-question modules, into `vendor/pi-1.9.0/`. It records the source checkout's current Git commit in `pi.forkCommit` and refreshes every generated module hash. Use a clean source checkout so the recorded commit matches the packaged code. Review the source changes and generated diff together.
+This rebuilds the declared Pi modules, including the session-memory, queue and side-question modules, into `vendor/pi-1.10.0/`. It records the source checkout's current Git commit in `pi.forkCommit` and refreshes every generated module hash. Use a clean source checkout so the recorded commit matches the packaged code. Review the source changes and generated diff together.
 
 ## Verify the packaged RPC process
 

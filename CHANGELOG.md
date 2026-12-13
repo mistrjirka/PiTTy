@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.54
+
+- Remove the automatically generated duplicate tool directory from the managed Pi prompt. Preserve native tool declarations, routing guidance, explicit custom tool sections and codemode discovery.
+- Require Eigen Memory 0.12.1, which supplies shared memory-write instructions once while preserving each tool's schema and action-specific description.
+- Verify packaged tool dispatch and prompt behavior with an offline provider, including default, custom and forced memory prompts.
+
 ## 1.2.53
 
 - Support pi-bg-bash 0.8.0's per-session registry without breaking 0.7.1. Preserve immediate input handoff, foreground abort behavior, and background task status.

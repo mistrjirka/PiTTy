@@ -15,7 +15,7 @@ export const FOUNDERS_PACKAGES = [
   {
     id: "memory", source: "git:github.com/mistrjirka/pi-eigen-memory",
     names: ["pi-hermes-memory"], files: ["src/index.ts"],
-    minimumVersion: { source: "git:github.com/mistrjirka/pi-eigen-memory", version: "0.12.0" },
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-eigen-memory", version: "0.12.1" },
     replaces: ["npm:pi-hermes-memory", "git:github.com/chandra447/pi-hermes-memory"],
   },
   {

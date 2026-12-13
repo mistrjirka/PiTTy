@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.10.0",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "07bddeb6f44db4f564b7664f557b36761e2f9a93",
+    "forkCommit": "9f3c8a54151c557362a1ca8f0256891f71c8ce99",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -110,6 +110,11 @@
         "source": "vendor/pi-1.10.0/status-indicator.js",
         "target": "dist/modes/interactive/components/status-indicator.js",
         "originalSha256": "bf3ba6649b4018d3c7a795911aa6417cb9399efad56667229ef91450ec60e0d9"
+      },
+      {
+        "source": "vendor/pi-1.10.0/system-prompt.js",
+        "target": "dist/core/system-prompt.js",
+        "originalSha256": "aa4c195dadc7d7d5e87e6adb7d41caf5fb2f22e173c2f1cc62d55ec8e4e2b474"
       },
       {
         "source": "vendor/pi-1.10.0/sdk.js",
@@ -290,7 +295,8 @@
     "vendor/pi-1.10.0/ai-providers-all.js": "d265d758fa89cb733f851c3b4f0fd10fcc3c612113ebf5d6ff6eacf36fc76d19",
     "vendor/pi-1.10.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
     "vendor/pi-1.10.0/settings.schema.json": "172bd17314908c68866f066df44b1e491bc4d10140afbc3481983827171ebeba",
-    "vendor/pi-1.10.0/extension-loader.js": "4a6980c2c4da049286a4fe3ce5a4be85d4794b507fb7508175e2958bb61d577b"
+    "vendor/pi-1.10.0/extension-loader.js": "4a6980c2c4da049286a4fe3ce5a4be85d4794b507fb7508175e2958bb61d577b",
+    "vendor/pi-1.10.0/system-prompt.js": "d0fec59e1a7fbf41e64acb9a25b8f284bc9facc58f79f12a48741b3db0c7df56"
   },
   "monty": {
     "version": "1.0.0",

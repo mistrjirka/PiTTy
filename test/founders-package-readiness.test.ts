@@ -46,8 +46,11 @@ test.each([
   ["subagents", "0.6.5+local", true],
   ["memory", "0.11.9", false],
   ["memory", "0.12.0-rc.1", false],
-  ["memory", "0.12.0", true],
-  ["memory", "0.12.0+local", true],
+  ["memory", "0.12.0", false],
+  ["memory", "0.12.0+local", false],
+  ["memory", "0.12.1-rc.1", false],
+  ["memory", "0.12.1", true],
+  ["memory", "0.12.1+local", true],
   ["memory", "0.13.0", true],
   ["memory", "invalid", false],
 ] as const)("maintained %s package version %s", (id, version, expected) => {
