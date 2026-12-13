@@ -68,7 +68,7 @@ test("live final answer unmounts completed trace, next turn stays open, and manu
 	expect(frame()).toContain("Tool trace · 1 tool call");
 	expect(frame()).toContain("request-1");
 	expect(frame()).toContain("final-1");
-	expect(frame()).not.toContain("progress-1");
+	expect(frame()).toContain("progress-1");
 	expect(exists(firstTool)).toBeUndefined();
 	startTurn(2);
 	await flush();

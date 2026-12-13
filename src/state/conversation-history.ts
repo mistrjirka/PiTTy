@@ -156,6 +156,7 @@ export function initialItems(
 		const role = messageRole(message);
 		if (role === "user") {
 			const text = extractText(message);
+			const steeringToolCallId = stringField(objectRecord(message), "steeringToolCallId");
 			if (text)
 				items.push({
 					kind: "user",
@@ -163,6 +164,7 @@ export function initialItems(
 					text,
 					timestamp: messageTimestamp(message, stable),
 					optimistic: false,
+					...(steeringToolCallId ? { steeringToolCallId } : {}),
 				});
 		} else if (role === "compactionSummary") {
 			// Pi projects each compaction as this message. The live path shows

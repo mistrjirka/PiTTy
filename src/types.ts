@@ -54,6 +54,8 @@ export type UserItem = {
 	id: string;
 	/** Persisted Pi session entry used when forking this message. */
 	entryId?: string;
+	/** This user correction continues the tool turn identified by Pi. */
+	steeringToolCallId?: string;
 	text: string;
 	timestamp: number;
 	optimistic: boolean;

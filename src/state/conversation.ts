@@ -257,6 +257,7 @@ export class ConversationModel {
 		if (role === "user") {
 			const text = extractText(message);
 			if (!text) return;
+			const steeringToolCallId = stringField(suppliedMessage, "steeringToolCallId");
 			const timestamp = messageTimestamp(message);
 			const normalized = normalizedText(text);
 			let existingIndex = -1;
@@ -279,6 +280,7 @@ export class ConversationModel {
 					text,
 					timestamp,
 					optimistic: false,
+					...(steeringToolCallId ? { steeringToolCallId } : {}),
 				};
 			} else {
 				userItemId = id("user-event");
@@ -288,6 +290,7 @@ export class ConversationModel {
 					text,
 					timestamp,
 					optimistic: false,
+					...(steeringToolCallId ? { steeringToolCallId } : {}),
 				});
 				this.indexUser(normalized, this.items.length - 1);
 			}

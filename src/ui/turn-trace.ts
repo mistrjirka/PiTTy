@@ -1,4 +1,4 @@
-import type { ConversationItem } from "../types.ts";
+import type { ConversationItem, ToolItem } from "../types.ts";
 import type { SpawnGroup } from "./spawn-group.tsx";
 
 /** Synthetic IDs cannot collide with actual conversation item IDs. */
@@ -9,19 +9,19 @@ export type TurnTrace = {
 	memberIds: string[];
 	toolCount: number;
 	failedCount: number;
-	assistantCount: number;
 };
 
 /**
- * Fold only evidence before a successful, completed final answer. A tool-use
- * response is not a final answer. Preserve user messages, errors, notices and
- * unfinished tools at their original positions. A clipped history window may
- * begin partway through a turn; its visible portion can still be folded.
+ * Fold only completed tools before a successful final answer. A tool-use
+ * response is not a final answer. Preserve all assistant text, user messages,
+ * errors, notices and unfinished tools at their original positions. A clipped
+ * history window may begin partway through a turn; its visible portion can
+ * still be folded.
  */
 export function completedTurnTraces(items: readonly ConversationItem[]): TurnTrace[] {
 	const traces: TurnTrace[] = [];
-	let segments: ConversationItem[][] = [];
-	let segment: ConversationItem[] = [];
+	let segments: ToolItem[][] = [];
+	let segment: ToolItem[] = [];
 	const flush = () => {
 		if (segment.length) segments.push(segment);
 		segment = [];
@@ -29,27 +29,25 @@ export function completedTurnTraces(items: readonly ConversationItem[]): TurnTra
 	const reset = () => { segment = []; segments = []; };
 	for (const item of items) {
 		if (item.kind === "user") {
-			// A new user request is a hard boundary, including steering.
-			reset();
+			// Pi marks corrections delivered within the current tool turn. Keep
+			// their text in place without abandoning the preceding completed tools.
+			if (item.steeringToolCallId) flush();
+			else reset();
 			continue;
 		}
 		if (item.kind === "assistant") {
 			if (item.status === "done" && item.stopReason === "stop" &&
 				!item.errorMessage && item.text.trim()) {
 				flush();
-				if (segments.some(part => part.some(row => row.kind === "tool"))) {
-					for (const part of segments) {
-						const last = part.at(-1)!;
-						const tools = part.filter(row => row.kind === "tool");
-						traces.push({
-							// The right edge remains stable when older history is loaded.
-							id: TURN_TRACE_ID_PREFIX + item.id + ":" + last.id,
-							memberIds: part.map(row => row.id),
-							toolCount: tools.length,
-							failedCount: tools.filter(row => row.isError || row.status === "error").length,
-							assistantCount: part.length - tools.length,
-						});
-					}
+				for (const part of segments) {
+					const last = part.at(-1)!;
+					traces.push({
+						// The right edge remains stable when older history is loaded.
+						id: TURN_TRACE_ID_PREFIX + item.id + ":" + last.id,
+						memberIds: part.map(row => row.id),
+						toolCount: part.length,
+						failedCount: part.filter(row => row.isError || row.status === "error").length,
+					});
 				}
 				reset();
 				continue;
@@ -61,8 +59,8 @@ export function completedTurnTraces(items: readonly ConversationItem[]): TurnTra
 				reset();
 				continue;
 			}
-			if (item.status === "done") segment.push(item);
-			else flush();
+			// Assistant prose separates tool runs and always remains visible.
+			flush();
 			continue;
 		}
 		if (item.kind === "tool" && item.status !== "streaming" && item.status !== "pending") {

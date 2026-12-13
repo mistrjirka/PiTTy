@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AssistantItem, ConversationItem, ToolItem } from "../src/types.ts";
-import { initialItems } from "../src/state/conversation.ts";
+import { ConversationModel, initialItems } from "../src/state/conversation.ts";
 import { completedTurnTraces, projectTranscriptRows } from "../src/ui/turn-trace.ts";
 import { spawnGroupId, type SpawnGroup } from "../src/ui/spawn-group.tsx";
 
@@ -15,17 +15,20 @@ const tool = (id: string, status: ToolItem["status"] = "done"): ToolItem => ({
 	timestamp: 3, status, isError: status === "error",
 });
 
-test("folds all completed intermediate messages and tools, never the user or final answer", () => {
+test("folds completed tool runs and keeps every assistant message in its original position", () => {
 	const rows = [user("u1"), assistant("progress"), tool("one"), tool("two", "error"),
 		assistant("progress2"), tool("three"), assistant("final", "stop")];
-	const [trace] = completedTurnTraces(rows);
-	expect(trace).toEqual({ id: "trace:final:three", memberIds: ["progress", "one", "two", "progress2", "three"],
-		toolCount: 3, failedCount: 1, assistantCount: 2 });
-	expect(projectTranscriptRows(rows, new Map()).rowIds).toEqual(["u1", trace!.id, "final"]);
+	const traces = completedTurnTraces(rows);
+	expect(traces).toEqual([
+		{ id: "trace:final:two", memberIds: ["one", "two"], toolCount: 2, failedCount: 1 },
+		{ id: "trace:final:three", memberIds: ["three"], toolCount: 1, failedCount: 0 },
+	]);
+	const expectedRows = ["u1", "progress", traces[0]!.id, "progress2", traces[1]!.id, "final"];
+	expect(projectTranscriptRows(rows, new Map()).rowIds).toEqual(expectedRows);
 	const next = [...rows, user("u2"), assistant("working"), tool("four"), assistant("reply", "stop", "streaming")];
-	expect(completedTurnTraces(next)).toEqual([trace!]);
-	expect(projectTranscriptRows(next, new Map()).rowIds).toEqual(["u1", trace!.id, "final", "u2", "working", "four", "reply"]);
-	expect(completedTurnTraces([...next.slice(0, -1), assistant("reply", "stop")])).toHaveLength(2);
+	expect(completedTurnTraces(next)).toEqual(traces);
+	expect(projectTranscriptRows(next, new Map()).rowIds).toEqual([...expectedRows, "u2", "working", "four", "reply"]);
+	expect(completedTurnTraces([...next.slice(0, -1), assistant("reply", "stop")])).toHaveLength(3);
 });
 
 test("no fold on a tool-use, unfinished, interrupted, or tool-free response", () => {
@@ -57,7 +60,7 @@ test("restored history and clipped windows retain the same right-edge trace iden
 	]);
 	const [trace] = completedTurnTraces(items);
 	expect(trace?.toolCount).toBe(1);
-	expect(trace?.assistantCount).toBe(1);
+	expect(trace?.memberIds.every(id => items.find(item => item.id === id)?.kind === "tool")).toBe(true);
 	expect(completedTurnTraces(items.slice(-2))[0]?.id).toBe(trace?.id);
 });
 
@@ -72,4 +75,46 @@ test("spawn groups nest within a trace and cannot swallow a live member across i
 	const open = projectTranscriptRows([user("u"), tool("one"), tool("two", "streaming"), assistant("answer", "stop")], groups);
 	expect(open.rowIds).toEqual(["u", "trace:answer:one", "two", "answer"]);
 	expect(open.spawns.size).toBe(0);
+});
+
+test("persisted steering keeps earlier completed tools eligible for folding", () => {
+	const messages = [
+		{ role: "user", content: "task", timestamp: 1 },
+		{ role: "assistant", content: [{ type: "text", text: "checking" }, { type: "toolCall", id: "one", name: "read", arguments: {} }], stopReason: "toolUse", timestamp: 2 },
+		{ role: "toolResult", toolCallId: "one", toolName: "read", content: [{ type: "text", text: "first result" }], timestamp: 3 },
+		{ role: "user", content: "also check the second file", steeringToolCallId: "one", timestamp: 4 },
+		{ role: "assistant", content: [{ type: "text", text: "checking the second file" }, { type: "toolCall", id: "two", name: "read", arguments: {} }], stopReason: "toolUse", timestamp: 5 },
+		{ role: "toolResult", toolCallId: "two", toolName: "read", content: [{ type: "text", text: "second result" }], timestamp: 6 },
+		{ role: "assistant", content: [{ type: "text", text: "finished" }], stopReason: "stop", timestamp: 7 },
+	];
+	const restored = initialItems(messages);
+	expect(restored.find(item => item.kind === "user" && item.text.startsWith("also"))).toMatchObject({ steeringToolCallId: "one" });
+	const traces = completedTurnTraces(restored);
+	expect(traces.map(trace => trace.toolCount)).toEqual([1, 1]);
+	const projection = projectTranscriptRows(restored, new Map());
+	expect(projection.rowIds).toEqual([
+		restored[0]!.id, restored[1]!.id, traces[0]!.id,
+		restored[3]!.id, restored[4]!.id, traces[1]!.id, restored[6]!.id,
+	]);
+	// The live user echo must keep the same persisted continuation marker.
+	for (const optimistic of [false, true]) {
+		const live = new ConversationModel();
+		const apply = (event: Record<string, unknown>) => live.apply(event);
+		for (const message of messages) {
+			if (optimistic && message.role === "user") live.optimisticUser(message.content as string);
+			apply({ type: "message_start", message });
+			apply({ type: "message_end", message });
+		}
+		expect(live.items.filter(item => item.kind === "user")).toHaveLength(2);
+		expect(live.items.find(item => item.kind === "user" && item.text.startsWith("also"))).toMatchObject({ steeringToolCallId: "one" });
+		expect(completedTurnTraces(live.items).map(trace => trace.toolCount)).toEqual([1, 1]);
+	}
+});
+
+test("marked steering does not make an aborted or failed attempt look complete", () => {
+	for (const reason of ["aborted", "length", "error"]) {
+		const rows = [user("u"), tool("one"), assistant("interrupted", reason),
+			{ ...user("correction"), steeringToolCallId: "one-call" }, tool("two"), assistant("final", "stop")];
+		expect(completedTurnTraces(rows).map(trace => trace.memberIds)).toEqual([["two"]]);
+	}
 });

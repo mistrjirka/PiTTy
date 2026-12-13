@@ -48,10 +48,9 @@ export function TranscriptRows(props: {
 		const expanded = createMemo(() => props.toolExpanded(id));
 		const innerRows = createMemo<string[]>((previous) => preserveReferencedList(previous, trace().rowIds));
 		const summary = createMemo(() => {
-			const { toolCount, assistantCount, failedCount } = trace();
+			const { toolCount, failedCount } = trace();
 			return [
 				toolCount ? `${toolCount} tool call${toolCount === 1 ? "" : "s"}` : "",
-				assistantCount ? `${assistantCount} intermediate message${assistantCount === 1 ? "" : "s"}` : "",
 				failedCount ? `${failedCount} failed` : "",
 			].filter(Boolean).join(" · ");
 		});
