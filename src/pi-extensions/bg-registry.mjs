@@ -9,5 +9,9 @@ export function backgroundRegistry(sessionId) {
 	const current = sessions instanceof Map ? sessions.get(sessionId) : undefined;
 	if (current?.sessionId === sessionId) return current;
 	const legacy = globalThis[LEGACY];
-	return legacy?.ctx?.sessionManager?.getSessionId() === sessionId ? legacy : undefined;
+	const owner = legacy?.ctx?.sessionManager?.getSessionId();
+	if (owner !== undefined) return owner === sessionId ? legacy : undefined;
+	// Read-only observers can see a legacy registry before its context is
+	// bound. Only recognize it if it already contains a task owned here.
+	return [...(legacy?.tasks?.values() ?? [])].some(task => task.ownerSessionId === sessionId) ? legacy : undefined;
 }
