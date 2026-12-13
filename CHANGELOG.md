@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.2
 
 - Require Eigen Memory 0.13.0 and one-round compaction 0.4.9 for maintained installations so upgrades include the recall and decision-state fixes.
 - Wait for a restarted Pi process to answer before reporting success. Report delayed startup failures and keep explicit recovery available.
