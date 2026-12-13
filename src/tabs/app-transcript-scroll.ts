@@ -1,5 +1,5 @@
 /** Transcript viewport, incremental history, and theme redraw position. */
-import type { ScrollBoxRenderable } from "@opentui/core";
+import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { batch, type Accessor } from "solid-js";
 import type { AppSignals } from "../state/app-signals.ts";
 import {
@@ -144,9 +144,26 @@ export function createAppTranscriptScroll(
 		const capturedSessionId = capturedRuntime.sessionState?.sessionId;
 		cancelHistoryLoad();
 		if (scroll) {
-			const rows = scroll.getChildren().filter(row => row.visible && row.height > 0 && row.id !== "history-window-info");
-			const firstVisible = rows.find(row => row.y + row.height > scroll.viewport.y &&
-				row.y < scroll.viewport.y + scroll.viewport.height) ?? rows[0];
+			const itemIds = new Set(capturedRuntime.conversation.items.slice(current).map(item => item.id));
+			const viewportTop = scroll.viewport.y;
+			const viewportBottom = viewportTop + scroll.viewport.height;
+			const visible = (row: Renderable) => row.visible && row.height > 0 &&
+				row.y + row.height > viewportTop && row.y < viewportBottom;
+			const rows = scroll.getChildren().filter(row => row.id !== "history-window-info");
+			const findAnchor = (children: Renderable[]): Renderable | undefined => {
+				for (const row of children) {
+					if (!visible(row)) continue;
+					if (itemIds.has(row.id)) return row;
+					// An expanded trace can grow inside the same outer row. Anchor
+					// its visible message, not the trace header above the new tools.
+					const message = findAnchor(row.getChildren());
+					if (message) return message;
+					// Collapsed trace/spawn rows have no mounted item descendants.
+					if (row.findDescendantById(row.id + "-toggle")) return row;
+				}
+				return undefined;
+			};
+			const firstVisible = findAnchor(rows) ?? rows.find(visible);
 			// The native anchor also survives delayed code-highlight height changes.
 			// Keep it while reading history; another load, a reset or returning to the
 			// latest messages releases it. User scrolling moves the anchor naturally.

@@ -32,6 +32,7 @@ async function fixture(rows = users(), height = 18) {
     id: "history", cwd: process.cwd(), conversation: new ConversationModel(rows),
   }));
   const [revision, setRevision] = createSignal(0);
+  const [tracesExpanded, setTracesExpanded] = createSignal(false);
   const [rowHeights, setRowHeights] = createSignal<Record<string, number>>({});
   const signals = {
     messageWindowStart: createSignal(initialMessageWindowStart(rows.length)),
@@ -73,7 +74,7 @@ async function fixture(rows = users(), height = 18) {
       sessionDiscovery={() => ({ kind: "empty", choices: [] })} width={() => 80} height={() => height}
       onSelectSession={() => {}} hiddenCount={signals.messageWindowStart[0]}
       spawnGroupByFirstId={() => new Map()} visibleItems={visible}
-      toolExpanded={() => false} toggleTool={() => {}} inspectTarget={() => {}}
+      toolExpanded={tracesExpanded} toggleTool={() => setTracesExpanded(value => !value)} inspectTarget={() => {}}
       renderItem={id => <box id={id} height={rowHeights()[id] ?? 2} flexShrink={0}><text>{id}</text></box>}
       compactionView={() => ({ telemetry: undefined, smartCompactProgress: undefined, oneRoundProgress: undefined, laneTexts: undefined })}
       compactionExpanded={() => false} onToggleCompaction={() => {}} backgroundTasks={() => []}
@@ -118,6 +119,31 @@ test("wheel scrolling loads one older batch and preserves the visible message po
   expect(row.y).toBe(anchoredY);
   expect(f.scroll.scrollTop).toBe(anchoredTop + 10);
   expect(f.start()).toBe(100);
+});
+
+test("prepending tools inside a manually expanded trace preserves the visible tool", async () => {
+  const f = await fixture(foldedTools());
+  const trace = f.scroll.getChildren().find(row => row.id.startsWith("trace:"))!;
+  const toggle = trace.findDescendantById(trace.id + "-toggle")!;
+  await f.setup.mockMouse.click(toggle.x, toggle.y);
+  await f.flush();
+  expect(f.scroll.scrollHeight).toBeGreaterThan(f.scroll.viewport.height);
+  f.scroll.verticalScrollBar.scrollPosition = 7;
+  await f.flush();
+  const row = f.row("tool203")!;
+  const beforeY = row.y;
+  await f.setup.mockMouse.scroll(4, 4, "up");
+  await f.flush();
+  const navigation = f.observed.filter(value => value.start === 201 && value.top < 7).at(-1)!;
+  expect(navigation).toBeDefined();
+  expect(f.start()).toBe(101);
+  expect(f.row("tool203")).toBe(row);
+  expect(row.y).toBe(beforeY + 7 - navigation.top);
+  const anchoredY = row.y;
+  f.growRow("tool150", 12);
+  await f.flush();
+  expect(row.y).toBe(anchoredY);
+  expect(f.start()).toBe(101);
 });
 
 test("Page Up and scrollbar movement load history without a click", async () => {
