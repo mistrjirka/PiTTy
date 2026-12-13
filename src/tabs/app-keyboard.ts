@@ -180,15 +180,16 @@ export function registerAppKeyboard(ports: KeyboardPorts): void {
 			event.stopPropagation();
 			const page = Math.max(4, dimensions().height - 10);
 			const target = inspectSubagent() ? subagentScroll : scroll;
-			target?.scrollBy(event.name === "pageup" ? -page : page);
-			queueMicrotask(updateScrollPosition);
+			const up = event.name === "pageup";
+			target?.scrollBy(up ? -page : page);
+			queueMicrotask(() => updateScrollPosition(up));
 			return;
 		}
 		if (keyIs(event, "home", { ctrl: true })) {
 			event.preventDefault();
 			event.stopPropagation();
 			(inspectSubagent() ? subagentScroll : scroll)?.scrollTo(0);
-			queueMicrotask(updateScrollPosition);
+			queueMicrotask(() => updateScrollPosition(true));
 			return;
 		}
 		if (keyIs(event, "end", { ctrl: true })) {
