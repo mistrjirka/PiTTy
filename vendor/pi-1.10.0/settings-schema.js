@@ -18,6 +18,11 @@ const CompactionSettingsSchema = Type.Object({
     })),
     reserveTokens: Type.Optional(nonNegativeSafeInteger({ default: SETTINGS_DEFAULTS.compaction.reserveTokens })),
     keepRecentTokens: Type.Optional(nonNegativeSafeInteger({ default: SETTINGS_DEFAULTS.compaction.keepRecentTokens })),
+    cacheAwareTargetTokens: Type.Optional(Type.Integer({
+        minimum: 1, maximum: Number.MAX_SAFE_INTEGER,
+        default: SETTINGS_DEFAULTS.compaction.cacheAwareTargetTokens,
+        description: "Soft total-context target for cache-aware compaction, including system instructions, tools and the summary.",
+    })),
     modelOverrides: Type.Optional(Type.Record(Type.String(), CompactionModelOverrideSchema, {
         description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
     })),

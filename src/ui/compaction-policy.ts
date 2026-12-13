@@ -30,9 +30,9 @@ export function compactionMethodRows(state: Pick<RpcSessionState, "compactionMet
 	});
 }
 
-/** Presets for the extension's soft total-context target, not a continuous cache limit. */
+/** Presets for the soft total-context target, not a continuous cache limit. */
 export const COMPACTION_TARGET_PRESETS = [10_000, 20_000, 30_000, 40_000, 50_000, 80_000, 100_000, 200_000] as const;
-export function compactionTargetRows(current: number): ExtensionSettingRow[] {
+export function compactionTargetRows(current: number, method: CompactionMethod = "extension"): ExtensionSettingRow[] {
 	const choices: ExtensionSettingRow[] = COMPACTION_TARGET_PRESETS.map((tokens) => ({
 		id: `target:${tokens}`,
 		label: `${(tokens / 1000).toLocaleString("en-US")}k tokens`,
@@ -40,7 +40,7 @@ export function compactionTargetRows(current: number): ExtensionSettingRow[] {
 	}));
 	if (!COMPACTION_TARGET_PRESETS.some((tokens) => tokens === current)) {
 		choices.unshift({ id: `current:${current}`, label: `Current: ${current.toLocaleString("en-US")} tokens`,
-			summary: "Custom value configured in JSON", disabledReason: "Choose a preset, or edit one-round-compaction.json for a custom target" });
+			summary: "Custom value configured in JSON", disabledReason: method === "cache-aware" ? "Choose a preset, or edit compaction.cacheAwareTargetTokens in settings.json" : "Choose a preset, or edit one-round-compaction.json for a custom target" });
 	}
 	return choices;
 }

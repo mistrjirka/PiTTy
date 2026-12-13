@@ -342,7 +342,7 @@ export function createExtensionModelActions(
 			{
 				id: "target", label: "Target after compaction",
 				summary: `${state.targetPostCompactTokens.toLocaleString("en-US")} tokens · soft · ${state.targetScope}`,
-				detail: "Applies to the two-model extension only. Does not cap live cache or system/tool tokens.",
+				detail: "Applies to the two-model extension. Includes system instructions and tools; does not cap the live cache.",
 			},
 			{
 				id: "model",

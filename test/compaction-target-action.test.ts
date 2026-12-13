@@ -35,10 +35,16 @@ test("Compaction settings exposes and saves the selected two-model soft target",
 		const [selectedSetting, setSelectedSetting] = createSignal("");
 		const [selectedDetail, setSelectedDetail] = createSignal("");
 		const [loading, setLoading] = createSignal(false);
+		const [session, setSession] = createSignal({ compactionMethod: "extension", cacheMaintenance: "compact" } as RpcSessionState);
+		const runtime = { startupResolved: true, client: {
+			setCacheAwareTargetTokens: async (tokens: number) => {
+				setSession(previous => ({ ...previous, cacheAwareTargetTokens: tokens }));
+			},
+		} } as ConversationTabRuntime;
 		const ports: ExtensionModelPorts = {
 			cwd: project,
-			activeRuntime: () => ({ startupResolved: true }) as ConversationTabRuntime,
-			sessionState: () => ({ compactionMethod: "extension", cacheMaintenance: "compact" }) as RpcSessionState,
+			activeRuntime: () => runtime,
+			sessionState: session,
 			refreshState: async () => true,
 			settingsRoute: route, setSettingsRoute: setRoute,
 			toast: () => {},
@@ -69,6 +75,21 @@ test("Compaction settings exposes and saves the selected two-model soft target",
 		expect(JSON.parse(fs.readFileSync(global, "utf8"))).toMatchObject({
 			targetPostCompactTokens: 50_000, model: "provider/model", lanes: { audit: { thinkingLevel: "high" } },
 		});
+		setSession(previous => ({ ...previous, compactionMethod: "cache-aware", cacheAwareTargetTokens: 40_000 }));
+		expect(actions.compactionSettingsRows().find(row => row.id === "target")).toMatchObject({
+			label: "Target after compaction", summary: expect.stringContaining("40,000 tokens"),
+		});
+		actions.openCompactionSetting("target");
+		expect(route()).toBe("compaction-target");
+		expect(actions.compactionSettingsRows().find(row => row.id === "target:40000")?.summary).toContain("Current");
+		actions.openCompactionSetting("target:20000");
+		for (let i = 0; i < 200 && busy(); i++) await new Promise<void>(resolve => setTimeout(resolve, 5));
+		expect(session().cacheAwareTargetTokens).toBe(20_000);
+		expect(compactionState()?.targetPostCompactTokens).toBe(50_000);
+		expect(JSON.parse(fs.readFileSync(global, "utf8")).targetPostCompactTokens).toBe(50_000);
+		expect(error().compaction).toBeUndefined();
+		setSession(previous => { const next = { ...previous }; delete next.cacheAwareTargetTokens; return next; });
+		expect(actions.compactionSettingsRows().find(row => row.id === "target")?.disabledReason).toBe("Requires a current Pi runtime");
 	} finally {
 		if (previousDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
 		else process.env.PI_CODING_AGENT_DIR = previousDir;

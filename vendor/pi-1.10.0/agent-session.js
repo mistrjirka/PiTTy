@@ -25,7 +25,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.js";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.js";
 import { executeBashWithOperations } from "./bash-executor.js";
 import { generateBugReportSummary } from "./bug-report.js";
-import { compactCachedRequest, retainUnseenCompactionEntries, } from "./cache-compaction.js";
+import { cacheCompactionDetails, prepareBudgetedCacheCompaction, compactCachedRequest, retainUnseenCompactionEntries, } from "./cache-compaction.js";
 import { calculateContextTokens, collectEntriesForBranchSummary, compact, estimateContextTokens, estimateProjectedContextTokens, estimateTokens, generateBranchSummary, prepareCompaction, shouldCompact, } from "./compaction/index.js";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.js";
 import { exportSessionToHtml } from "./export-html/index.js";
@@ -1128,6 +1128,14 @@ export class AgentSession {
     }
     setCompactionMethod(method) {
         this.settingsManager.setCompactionMethod(method);
+        this._cacheCompaction?.controller.abort();
+        this._cacheWarmer?.onModeChanged();
+    }
+    get cacheAwareTargetTokens() {
+        return this.settingsManager.getCacheAwareTargetTokens();
+    }
+    setCacheAwareTargetTokens(tokens) {
+        this.settingsManager.setCacheAwareTargetTokens(tokens);
         this._cacheCompaction?.controller.abort();
         this._cacheWarmer?.onModeChanged();
     }
@@ -2502,7 +2510,10 @@ export class AgentSession {
             if (!request)
                 return false;
             const entries = this.sessionManager.getBranch();
-            const candidate = prepareCompaction(entries, this.settingsManager.getCompactionSettings(request.model));
+            const settings = this.settingsManager.getCompactionSettings(request.model);
+            const candidate = this.compactionMethod === "cache-aware"
+                ? prepareBudgetedCacheCompaction(entries, settings, this.cacheAwareTargetTokens)
+                : prepareCompaction(entries, settings);
             if (!candidate)
                 return false;
             const preparation = retainUnseenCompactionEntries(candidate, entries, request);
@@ -2610,6 +2621,9 @@ export class AgentSession {
             if (prepared && !aborted) {
                 const boundary = retainUnseenCompactionEntries({ ...work.preparation, firstKeptEntryId: prepared.result.firstKeptEntryId }, work.entries, work.request);
                 const checkpoint = { ...prepared.result, firstKeptEntryId: boundary.firstKeptEntryId };
+                if (work.method === "cache-aware" && !prepared.fromExtension) {
+                    checkpoint.details = cacheCompactionDetails(work.preparation, checkpoint.details, branch, checkpoint.summary, checkpoint.firstKeptEntryId);
+                }
                 const entryId = this.sessionManager.appendCompaction(checkpoint.summary, checkpoint.firstKeptEntryId, checkpoint.tokensBefore, checkpoint.details, prepared.fromExtension, checkpoint.usage);
                 this._refreshFinalizedContext();
                 result = { ...checkpoint, estimatedTokensAfter: estimateMessagesTokens(this.agent.state.messages) };
@@ -2667,7 +2681,9 @@ export class AgentSession {
         }
         // Required context reduction remains available even without a reusable cached request.
         const request = await this._getSummarizationRequestAuth(model, signal);
-        const result = await compact(preparation, request.model, request.apiKey, request.headers, customInstructions, signal, request.thinkingLevel, this.agent.streamFunction, request.env, this.settingsManager.getRetrySettings(), this._summarizationRetryCallbacks({ source: "compaction", reason }));
+        const result = await compact(preparation, request.model, request.apiKey, request.headers, preparation.cacheBudget
+            ? [customInstructions, `Aim for at most ${preparation.cacheBudget.summaryBudgetTokens} visible checkpoint tokens; preserve essential recovery information.`].filter(Boolean).join("\n\n")
+            : customInstructions, signal, request.thinkingLevel, this.agent.streamFunction, request.env, this.settingsManager.getRetrySettings(), this._summarizationRetryCallbacks({ source: "compaction", reason }));
         return method === "cache-aware"
             ? {
                 ...result,
@@ -2714,7 +2730,9 @@ export class AgentSession {
             const pathEntries = this.sessionManager.getBranch();
             const method = this.compactionMethod;
             const cacheRequest = method === "cache-aware" ? getCompactionCacheRequest(this.sessionManager) : undefined;
-            let preparation = prepareCompaction(pathEntries, settings);
+            let preparation = method === "cache-aware"
+                ? prepareBudgetedCacheCompaction(pathEntries, settings, this.cacheAwareTargetTokens)
+                : prepareCompaction(pathEntries, settings);
             if (!preparation) {
                 // Check why we can't compact
                 const lastEntry = pathEntries[pathEntries.length - 1];
@@ -2771,6 +2789,9 @@ export class AgentSession {
             }
             if (this._compactionAbortController.signal.aborted) {
                 throw new Error("Compaction cancelled");
+            }
+            if (method === "cache-aware" && !fromExtension) {
+                details = cacheCompactionDetails(preparation, details, this.sessionManager.getBranch(), summary, firstKeptEntryId);
             }
             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
             const newEntries = this.sessionManager.getEntries();
@@ -3015,7 +3036,9 @@ export class AgentSession {
             const pathEntries = this.sessionManager.getBranch();
             const method = this.compactionMethod;
             const cacheRequest = method === "cache-aware" ? getCompactionCacheRequest(this.sessionManager) : undefined;
-            let preparation = prepareCompaction(pathEntries, settings);
+            let preparation = method === "cache-aware"
+                ? prepareBudgetedCacheCompaction(pathEntries, settings, this.cacheAwareTargetTokens)
+                : prepareCompaction(pathEntries, settings);
             if (!preparation) {
                 return false;
             }
@@ -3072,6 +3095,9 @@ export class AgentSession {
                 details = compactResult.details;
             }
             abortController.signal.throwIfAborted();
+            if (method === "cache-aware" && !fromExtension) {
+                details = cacheCompactionDetails(preparation, details, this.sessionManager.getBranch(), summary, firstKeptEntryId);
+            }
             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
             const newEntries = this.sessionManager.getEntries();
             this._refreshFinalizedContext();

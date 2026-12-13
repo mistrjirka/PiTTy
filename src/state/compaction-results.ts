@@ -206,6 +206,20 @@ export function compactionCompletionFromResult(
 		...(retained === undefined ? {} : { retainedContextMessages: retained }),
 		...(completionAttempt === undefined ? {} : { attempt: completionAttempt }),
 	};
+	const nativeDetails = isRecord(record?.details) ? record.details : undefined;
+	if (nativeDetails?.method === "cache-aware" ||
+		(nativeDetails?.method === "standalone" && nativeDetails.requestedMethod === "cache-aware")) {
+		completion.method = nativeDetails.method;
+		for (const key of ["cacheReadTokens", "cacheWriteTokens", "summaryTokens", "systemTokens",
+			"estimatedRetainedTokens", "effectiveRecentTokenBudget", "targetPostCompactTokens"] as const) {
+			const value = nativeDetails[key];
+			if (isFiniteNonNegative(value)) completion[key] = value;
+		}
+		if (completion.estimatedTokensAfter === undefined && isFiniteNonNegative(nativeDetails.estimatedTokensAfter))
+			completion.estimatedTokensAfter = nativeDetails.estimatedTokensAfter;
+		if (completion.targetPostCompactTokens !== undefined && completion.estimatedTokensAfter !== undefined)
+			completion.targetExceeded = completion.estimatedTokensAfter > completion.targetPostCompactTokens;
+	}
 	const oneRound = parseOneRoundDetails(record?.details);
 	if (oneRound) {
 		completion.plugin = oneRound.plugin;
@@ -312,8 +326,14 @@ export function compactionSummaryCaption(
 				}`,
 			);
 		}
-	} else if (completion.durationMs !== undefined) {
-		parts.push(formatCompactionDuration(completion.durationMs));
+	} else {
+		if (completion.method) parts.push(completion.method === "cache-aware" ? "cache-aware" : "standalone fallback");
+		if (completion.targetPostCompactTokens !== undefined && completion.systemTokens !== undefined) {
+			parts.push(`target ${compactTokenCount(completion.targetPostCompactTokens)} · fixed ~${compactTokenCount(completion.systemTokens)}`);
+			if (completion.targetExceeded) parts.push("over target · intact checkpoint");
+		}
+		if (completion.cacheReadTokens !== undefined) parts.push(`${compactTokenCount(completion.cacheReadTokens)} cached input`);
+		if (completion.durationMs !== undefined) parts.push(formatCompactionDuration(completion.durationMs));
 	}
 	if (completion.retainedContextMessages !== undefined)
 		parts.push(`kept ${completion.retainedContextMessages} messages`);

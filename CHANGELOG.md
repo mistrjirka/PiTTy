@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.52
+
+- Add a separate configurable soft total-context target for cache-aware compaction (default 40,000 tokens), including system instructions, tool declarations and summary. Reserve summary space before selecting the raw history suffix.
+- Preserve the exact cached prefix, unseen tool results and new input. Show the fixed context size, actual checkpoint estimate and cache reuse, and report when the target is exceeded.
+- Keep two-model compaction settings independent.
+
 ## 1.2.51
 
 - Automatically fold completed tool traces before successful final answers in the main transcript. Keep the current trace open, preserve user messages and final answers, and expose intermediate work through a clickable summary.

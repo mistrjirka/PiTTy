@@ -34,6 +34,12 @@ export function createCompactionPolicyActions(ports: ExtensionModelPorts, refres
     return [
       { id: "method", label: "Method", summary: session?.compactionMethod ? COMPACTION_METHOD_LABELS[session.compactionMethod] : unsupported ?? "Unavailable", ...(unsupported ? { disabledReason: unsupported } : {}) },
       { id: "maintenance", label: "Before cache expiry", summary: cacheMaintenanceSummary(session), ...(unsupported ? { disabledReason: unsupported } : {}), ...(detail ? { detail } : {}) },
+      ...(session?.compactionMethod === "cache-aware" ? [{
+        id: "target", label: "Target after compaction",
+        summary: session.cacheAwareTargetTokens === undefined ? "Requires a current Pi runtime" : `${session.cacheAwareTargetTokens.toLocaleString("en-US")} tokens · soft · global`,
+        detail: "Includes system instructions, tool definitions and summary. Unseen input and intact summaries are always preserved.",
+        ...(session.cacheAwareTargetTokens === undefined ? { disabledReason: "Requires a current Pi runtime" } : {}),
+      }] : []),
     ];
   };
   const apply = async (id: string) => {
@@ -58,15 +64,27 @@ export function createCompactionPolicyActions(ports: ExtensionModelPorts, refres
       ports.setSettingsErrors((errors) => ({ ...errors, compaction: error instanceof Error ? error.message : String(error) }));
     } finally { ports.setSettingsBusy(undefined); }
   };
-  const targetRows = () => compactionTargetRows(ports.compactionModelState()?.targetPostCompactTokens ?? 40_000);
+  const currentTarget = () => ports.sessionState()?.compactionMethod === "cache-aware"
+    ? ports.sessionState()?.cacheAwareTargetTokens ?? 40_000
+    : ports.compactionModelState()?.targetPostCompactTokens ?? 40_000;
+  const targetRows = () => compactionTargetRows(currentTarget(), ports.sessionState()?.compactionMethod);
 	const applyCompactionTarget = async (tokens: number) => {
 		if (ports.settingsBusy() || !Number.isSafeInteger(tokens) || tokens <= 0) return;
 		ports.setSettingsRoute("compaction");
 		ports.setDetailSettingSelectedId("target");
 		ports.setSettingsBusy("compaction");
 		try {
-			await writeCompactionTarget(tokens, { cwd: ports.cwd });
-			await refreshExtensionModel();
+			clearError();
+			if (ports.sessionState()?.compactionMethod === "cache-aware") {
+				if (ports.sessionState()?.cacheAwareTargetTokens === undefined)
+					throw new Error("Requires a current Pi runtime");
+				const runtime = ports.activeRuntime();
+				await runtime.client.setCacheAwareTargetTokens(tokens);
+				await ports.refreshState(runtime);
+			} else {
+				await writeCompactionTarget(tokens, { cwd: ports.cwd });
+				await refreshExtensionModel();
+			}
 		} catch (error) {
 			ports.setSettingsErrors((errors) => ({ ...errors,
 				compaction: error instanceof Error ? error.message : String(error),
@@ -82,7 +100,8 @@ export function createCompactionPolicyActions(ports: ExtensionModelPorts, refres
       return true;
     }
     if (id === "target") {
-      ports.setDetailSettingSelectedId(`target:${ports.compactionModelState()?.targetPostCompactTokens ?? 40_000}`);
+      if (ports.sessionState()?.compactionMethod === "cache-aware" && ports.sessionState()?.cacheAwareTargetTokens === undefined) return true;
+      ports.setDetailSettingSelectedId(`target:${currentTarget()}`);
       ports.setSettingsRoute("compaction-target");
       return true;
     }

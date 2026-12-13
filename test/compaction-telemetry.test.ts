@@ -277,6 +277,21 @@ describe("pi-one-round-compaction details", () => {
 		})).toBeUndefined();
 	});
 
+	test("reports native cache-aware target, fixed context, and cache usage", () => {
+		const completion = compactionCompletionFromResult({
+			tokensBefore: 258245, estimatedTokensAfter: 28510, summary: "checkpoint",
+			details: { method: "cache-aware", targetPostCompactTokens: 20000,
+				systemTokens: 22912, estimatedRetainedTokens: 2598, summaryTokens: 3000,
+				effectiveRecentTokenBudget: 0, cacheReadTokens: 255232, cacheWriteTokens: 0 },
+		});
+		expect(completion.method).toBe("cache-aware");
+		expect(completion.targetExceeded).toBe(true);
+		expect(completion.cacheReadTokens).toBe(255232);
+		expect(compactionSummaryCaption(completion)).toContain("target 20K");
+		expect(compactionSummaryCaption(completion)).toContain("over target");
+		expect(compactionSummaryCaption(completion)).toContain("255K cached input");
+	});
+
 	test("parses current version-6 audit/execution details and exposes current budgeting metadata", () => {
 		expect(parseOneRoundDetails(detailsV6)).toEqual(detailsV6);
 		const completion = compactionCompletionFromResult({ details: detailsV6 });

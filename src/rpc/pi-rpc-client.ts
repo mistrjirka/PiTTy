@@ -118,6 +118,10 @@ export class PiRpcClient extends PiRpcTransport {
 		this.data(await this.request({ type: "set_compaction_method", method }));
 	}
 
+	async setCacheAwareTargetTokens(tokens: number): Promise<void> {
+		this.data(await this.request({ type: "set_cache_aware_target", tokens }));
+	}
+
 	async setCacheMaintenance(mode: "compact" | "keep-warm" | "off"): Promise<void> {
 		this.data(await this.request({ type: "set_cache_maintenance", mode }));
 	}

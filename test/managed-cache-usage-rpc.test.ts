@@ -18,7 +18,7 @@ async function waitFor(check: () => boolean | Promise<boolean>, label: string): 
   }
 }
 
-async function fixture(profile: string, extension = false, expiry = false) {
+async function fixture(profile: string, extension = false, expiry = false, nativeExpiry = false) {
   if (!executable || !existsSync(executable)) throw new Error("Set PITTY_TEST_MANAGED_RUNTIME to the built runtime.");
   const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-managed-cache-"));
   const agentDirectory = path.join(directory, "agent");
@@ -46,6 +46,7 @@ async function fixture(profile: string, extension = false, expiry = false) {
       PITTY_USAGE_PROFILE: profile,
       PITTY_USAGE_EXTENSION: extension ? "1" : "0",
       PITTY_EXPIRY_FIXTURE: expiry ? "1" : "0",
+      PITTY_NATIVE_EXPIRY_FIXTURE: nativeExpiry ? "1" : "0",
       PITTY_DISABLE_FORK_CODE_TOOL: "1",
       XDG_STATE_HOME: path.join(directory, "state"),
     },
@@ -63,7 +64,7 @@ async function fixture(profile: string, extension = false, expiry = false) {
     client, directory, cleanup,
     setUsage: (value: Record<string, unknown>) => writeFile(usageFile, JSON.stringify(value)),
     settings: async () => JSON.parse(await readFile(path.join(agentDirectory, "settings.json"), "utf8")) as {
-      compaction?: { method?: string }; cacheMaintenance?: string;
+      compaction?: { method?: string; cacheAwareTargetTokens?: number }; cacheMaintenance?: string;
     },
     hold: (name: string) => writeFile(path.join(directory, "hold-" + name), ""),
     release: (name: string) => rm(path.join(directory, "hold-" + name), { force: true }),
@@ -178,6 +179,77 @@ run("managed expiry timer stages a checkpoint without aborting a pending tool an
       .trim().split("\n").map((line) => JSON.parse(line) as { kind: string; messages: unknown[] });
     const continuation = JSON.stringify(requests.filter((request) => request.kind === "main").at(-1)?.messages);
     expect(continuation).toContain("Synthetic main-conversation summary");
+    expect(continuation.match(/saved pending command result/g)).toHaveLength(1);
+    expect(continuation.match(/Preserve this late user correction/g)).toHaveLength(1);
+  } finally { await f.cleanup(); }
+}, 30_000);
+
+run("cache-aware target persists independently and budgets total context without changing cached prefix", async () => {
+  const f = await fixture("alpha");
+  try {
+    await f.client.setCacheMaintenance("off");
+    expect((await f.client.getState()).cacheAwareTargetTokens).toBe(40000);
+    await f.client.setCacheAwareTargetTokens(2000);
+    expect((await f.client.getState()).cacheAwareTargetTokens).toBe(2000);
+    await waitFor(async () => (await f.settings()).compaction?.cacheAwareTargetTokens === 2000, "persisted target");
+    await expect(f.client.setCacheAwareTargetTokens(-1)).rejects.toThrow();
+    await expect(f.client.setCacheAwareTargetTokens(1.5)).rejects.toThrow();
+    expect((await f.client.getState()).cacheAwareTargetTokens).toBe(2000);
+    await f.client.prompt("Old evidence " + "long context ".repeat(6000));
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "first answer");
+    await f.client.prompt("Preserve latest work " + "recent evidence ".repeat(600));
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "second answer");
+    const result = await f.client.compact() as {
+      estimatedTokensAfter: number; details: { method: string; targetPostCompactTokens: number; effectiveRecentTokenBudget: number;
+        estimatedTokensAfter: number; estimatedRetainedTokens: number; systemTokens: number; summaryTokens: number; targetExceeded: boolean };
+    };
+    expect(result.details.method).toBe("cache-aware");
+    expect(result.details.targetPostCompactTokens).toBe(2000);
+    expect(result.details.effectiveRecentTokenBudget).toBe(0);
+    expect(result.details.estimatedTokensAfter).toBe(result.details.systemTokens + result.details.summaryTokens + result.details.estimatedRetainedTokens);
+    expect(result.details.targetExceeded).toBe(result.details.estimatedTokensAfter > 2000);
+    const requests = (await readFile(path.join(f.directory, "requests.jsonl"), "utf8"))
+      .trim().split("\n").map(line => JSON.parse(line) as { kind: string; messages: unknown[]; disableContinuation?: boolean; sessionId?: string });
+    const main = requests.filter(r => r.kind === "main").at(-1)!;
+    const aside = requests.find(r => r.kind === "aside")!;
+    expect(aside.messages.slice(0, -1)).toEqual(main.messages);
+    expect(aside.sessionId).toBe(main.sessionId);
+    expect(aside.disableContinuation).toBe(true);
+    expect(JSON.stringify(aside.messages.at(-1))).toContain("Aim for at most 2000 tokens");
+  } finally { await f.cleanup(); }
+}, 45_000);
+
+run("native cache expiry uses the target and preserves pending tools and late input", async () => {
+  const f = await fixture("alpha", false, true, true);
+  const completed: unknown[] = [];
+  f.client.onEvent(event => {
+    if (event.type === "compaction_end" && "result" in event && event.result)
+      completed.push(event.result);
+  });
+  try {
+    await f.client.setCacheAwareTargetTokens(2000);
+    await f.client.prompt("Earlier instructions " + "important context ".repeat(200));
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "seed completion");
+    await f.hold("tool");
+    await f.hold("compaction");
+    await f.client.prompt("Run the pending command");
+    await f.started("tool");
+    await f.started("compaction");
+    await f.client.prompt("Preserve this late user correction", "steer");
+    await f.release("compaction");
+    await f.started("aside");
+    expect(completed).toHaveLength(0);
+    await f.release("tool");
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "native continuation");
+    expect(completed).toHaveLength(1);
+    expect(completed[0]).toMatchObject({ details: { method: "cache-aware", targetPostCompactTokens: 2000, effectiveRecentTokenBudget: 0 } });
+    const requests = (await readFile(path.join(f.directory, "requests.jsonl"), "utf8"))
+      .trim().split("\n").map(line => JSON.parse(line) as { kind: string; messages: unknown[] });
+    const main = requests.filter(r => r.kind === "main");
+    const aside = requests.find(r => r.kind === "aside")!;
+    expect(aside.messages.slice(0, -1)).toEqual(main[1]!.messages);
+    const continuation = JSON.stringify(main.at(-1)?.messages);
+    expect(continuation).toContain("SIDE ANSWER");
     expect(continuation.match(/saved pending command result/g)).toHaveLength(1);
     expect(continuation.match(/Preserve this late user correction/g)).toHaveLength(1);
   } finally { await f.cleanup(); }

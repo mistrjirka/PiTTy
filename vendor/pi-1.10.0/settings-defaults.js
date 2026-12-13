@@ -10,6 +10,7 @@ export const SETTINGS_DEFAULTS = {
         method: "cache-aware",
         reserveTokens: 16384,
         keepRecentTokens: 20000,
+        cacheAwareTargetTokens: 40000,
     },
     branchSummary: {
         reserveTokens: 16384,

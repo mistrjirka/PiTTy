@@ -120,9 +120,10 @@ export default function (pi) {
     streamSimple: main,
     streamSideQuestion: (model, context, options) => request("aside", model, context, options),
   });
-  pi.on("session_before_compact", async (event) => {
+  if (process.env.PITTY_EXPIRY_FIXTURE === "1") pi.on("session_before_compact", async (event) => {
     writeFileSync(path.join(directory, "compaction-started"), "");
     await gate("compaction", event.signal);
+    if (process.env.PITTY_NATIVE_EXPIRY_FIXTURE === "1") return;
     return { compaction: {
       summary: "Synthetic main-conversation summary",
       firstKeptEntryId: event.preparation.firstKeptEntryId,

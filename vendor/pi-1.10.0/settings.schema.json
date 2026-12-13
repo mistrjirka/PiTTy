@@ -144,6 +144,13 @@
           "maximum": 9007199254740991,
           "default": 20000
         },
+        "cacheAwareTargetTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "default": 40000,
+          "description": "Soft total-context target for cache-aware compaction, including system instructions, tools and the summary."
+        },
         "modelOverrides": {
           "type": "object",
           "patternProperties": {

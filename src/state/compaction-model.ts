@@ -54,6 +54,11 @@ export type CompactionCompletion = {
 	/** Wall-clock duration of the compaction attempt in milliseconds. */
 	durationMs?: number;
 	reason?: CompactionReason;
+	/** Native cache-aware summary or its standalone fallback. */
+	method?: "cache-aware" | "standalone";
+	cacheReadTokens?: number;
+	cacheWriteTokens?: number;
+	summaryTokens?: number;
 	/** One-round compaction plugin details. */
 	plugin?: "pi-one-round-compaction";
 	wallTimeMs?: number;
