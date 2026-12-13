@@ -12,11 +12,10 @@ export type TurnTrace = {
 };
 
 /**
- * Fold only completed tools before a successful final answer. A tool-use
- * response is not a final answer. Preserve all assistant text, user messages,
- * errors, notices and unfinished tools at their original positions. A clipped
- * history window may begin partway through a turn; its visible portion can
- * still be folded.
+ * A new user message or successful final answer closes preceding tool runs.
+ * Preserve all prose, errors, notices and unfinished tools in their original
+ * positions. A clipped history window may begin partway through a run; its
+ * closing boundary and right edge still identify the same trace.
  */
 export function completedTurnTraces(items: readonly ConversationItem[]): TurnTrace[] {
 	const traces: TurnTrace[] = [];
@@ -26,41 +25,34 @@ export function completedTurnTraces(items: readonly ConversationItem[]): TurnTra
 		if (segment.length) segments.push(segment);
 		segment = [];
 	};
-	const reset = () => { segment = []; segments = []; };
+	const close = (boundaryId: string) => {
+		flush();
+		for (const part of segments) {
+			const last = part.at(-1)!;
+			traces.push({
+				// Later answers cannot change a trace already closed by a user.
+				id: TURN_TRACE_ID_PREFIX + boundaryId + ":" + last.id,
+				memberIds: part.map(row => row.id),
+				toolCount: part.length,
+				failedCount: part.filter(row => row.isError || row.status === "error").length,
+			});
+		}
+		segments = [];
+	};
 	for (const item of items) {
 		if (item.kind === "user") {
-			// Pi marks corrections delivered within the current tool turn. Keep
-			// their text in place without abandoning the preceding completed tools.
-			if (item.steeringToolCallId) flush();
-			else reset();
+			close(item.id);
 			continue;
 		}
 		if (item.kind === "assistant") {
 			if (item.status === "done" && item.stopReason === "stop" &&
 				!item.errorMessage && item.text.trim()) {
+				close(item.id);
+			} else {
+				// Prose and interrupted responses stay visible. A later user can
+				// still close the completed tools preceding them.
 				flush();
-				for (const part of segments) {
-					const last = part.at(-1)!;
-					traces.push({
-						// The right edge remains stable when older history is loaded.
-						id: TURN_TRACE_ID_PREFIX + item.id + ":" + last.id,
-						memberIds: part.map(row => row.id),
-						toolCount: part.length,
-						failedCount: part.filter(row => row.isError || row.status === "error").length,
-					});
-				}
-				reset();
-				continue;
 			}
-			if (item.status === "error" || item.errorMessage ||
-				item.stopReason === "aborted" || item.stopReason === "length" ||
-				item.stopReason === "error") {
-				// Do not pretend an interrupted response completed successfully.
-				reset();
-				continue;
-			}
-			// Assistant prose separates tool runs and always remains visible.
-			flush();
 			continue;
 		}
 		if (item.kind === "tool" && item.status !== "streaming" && item.status !== "pending") {
