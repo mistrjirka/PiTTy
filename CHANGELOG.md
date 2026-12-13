@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.53
+
+- Support pi-bg-bash 0.8.0's per-session registry without breaking 0.7.1. Preserve immediate input handoff, foreground abort behavior, and background task status.
+
 ## 1.2.52
 
 - Add a separate configurable soft total-context target for cache-aware compaction (default 40,000 tokens), including system instructions, tool declarations and summary. Reserve summary space before selecting the raw history suffix.
