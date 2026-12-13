@@ -3,7 +3,7 @@
   "pi": {
     "version": "1.10.0",
     "originalSessionManagerSha256": "df73493eb63a0309db2bb1a080c5e8ccd6ab1196db787de058bc9bf2c575cef8",
-    "forkCommit": "9f3c8a54151c557362a1ca8f0256891f71c8ce99",
+    "forkCommit": "206790e5f11cbdb3f3e7ab690f63e6c031998bc2",
     "forkRepository": "https://github.com/mistrjirka/pi",
     "modules": [
       {
@@ -75,6 +75,21 @@
         "source": "vendor/pi-1.10.0/cache-compaction.js",
         "target": "dist/core/cache-compaction.js",
         "originalSha256": null
+      },
+      {
+        "source": "vendor/pi-1.10.0/compaction.js",
+        "target": "dist/core/compaction/compaction.js",
+        "originalSha256": "8a2fe48e5d783b1e3f679cf625d1b691db3a17f7c3df3bbd537888b07df08feb"
+      },
+      {
+        "source": "vendor/pi-1.10.0/compaction-utils.js",
+        "target": "dist/core/compaction/utils.js",
+        "originalSha256": "68409c9ac824176e86be7a3a922dbc77dae77da8b612039c235eac7de6c6931d"
+      },
+      {
+        "source": "vendor/pi-1.10.0/branch-summarization.js",
+        "target": "dist/core/compaction/branch-summarization.js",
+        "originalSha256": "0d37a11c22f23538ad10c2c27a90bfe343729e1ce6a6d9ffc9c9595150042a8b"
       },
       {
         "source": "vendor/pi-1.10.0/cache-warmer.js",
@@ -277,7 +292,7 @@
     "vendor/pi-1.10.0/agent-session-runtime.js": "fef446319aa26f34a8a28ecf3dccbe3c8493ca0397d1d0f928505d5a5bdd1e31",
     "vendor/pi-1.10.0/diagnostics-stderr.js": "6a0458320312dbe0c42c8f1dd8c66ea1c87b61ec1a38e66e97c1143b5135a6b7",
     "vendor/pi-1.10.0/side-questions.js": "ad27bcde0eb0b101efe40d73e1546ba8535fa753a5b34d02f6e772d78f1faf47",
-    "vendor/pi-1.10.0/cache-compaction.js": "395d56402dccb94964a2055c79a4a23868ba062afbc2a4a11e81abfd6777b97b",
+    "vendor/pi-1.10.0/cache-compaction.js": "22b5dc3b9ba1d93e898b5cfb9e855442a132e87bdeadabc039b8e79f2d6de38e",
     "vendor/pi-1.10.0/cache-warmer.js": "0d9528b655cd5ee8114cb1b46714bd3a3e64d86b6118bc6991286693852519ef",
     "vendor/pi-1.10.0/provider-usage.js": "f74d8d8354acb053f4aa277de0527c8acf26ab99f45b5d53dab1629344bd3b96",
     "vendor/pi-1.10.0/settings-defaults.js": "e5053c61227074e0c373a4fdcb5a529ab4cb60dd96c84895f6eb50e38d342b40",
@@ -296,7 +311,10 @@
     "vendor/pi-1.10.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
     "vendor/pi-1.10.0/settings.schema.json": "172bd17314908c68866f066df44b1e491bc4d10140afbc3481983827171ebeba",
     "vendor/pi-1.10.0/extension-loader.js": "4a6980c2c4da049286a4fe3ce5a4be85d4794b507fb7508175e2958bb61d577b",
-    "vendor/pi-1.10.0/system-prompt.js": "d0fec59e1a7fbf41e64acb9a25b8f284bc9facc58f79f12a48741b3db0c7df56"
+    "vendor/pi-1.10.0/system-prompt.js": "d0fec59e1a7fbf41e64acb9a25b8f284bc9facc58f79f12a48741b3db0c7df56",
+    "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
+    "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
+    "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4"
   },
   "monty": {
     "version": "1.0.0",

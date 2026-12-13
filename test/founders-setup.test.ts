@@ -60,7 +60,7 @@ function fixture() {
       const entry = catalog.find((candidate) => sourceIdentity(candidate.source) === sourceIdentity(source));
       if (!entry) throw new Error("Unexpected fixture package " + source);
       const directory = path.join(base, "cache", entry.id);
-      putJson(path.join(directory, "package.json"), { name: entry.names[0], version: entry.version ?? "1.0.0" });
+      putJson(path.join(directory, "package.json"), { name: entry.names[0], version: entry.version ?? entry.minimumVersion?.version ?? "1.0.0" });
       for (const file of entry.files) put(path.join(directory, file), "// fixture\n");
       installed.set(sourceIdentity(source)!, directory);
     },
@@ -107,6 +107,39 @@ describe("founders setup", () => {
     expect(fs.readFileSync(f.settingsFile, "utf8")).toBe(firstSettings);
     expect(fs.statSync(f.profile, { bigint: true }).mtimeNs).toBe(firstModified);
     expect((await setupFounders({ ...f.options, check: true })).exitCode).toBe(0);
+  });
+
+  test("upgrades older maintained recall plugins without changing existing settings", async () => {
+    const f = fixture();
+    f.catalog.unshift(foundersCatalog().find((entry) => entry.id === "compaction")!);
+    await setupFounders(f.options);
+    const settings = fs.readFileSync(f.settingsFile, "utf8");
+    const credentials = fs.readFileSync(path.join(f.agentDir, "auth.json"), "utf8");
+    for (const [id, version] of [["memory", "0.12.1"], ["compaction", "0.4.8"]] as const) {
+      const entry = f.catalog.find((candidate) => candidate.id === id)!;
+      const directory = f.installed.get(sourceIdentity(entry.source)!)!;
+      putJson(path.join(directory, "package.json"), { name: entry.names[0], version });
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: directory, stdio: "pipe" });
+      git("init", "-q", "-b", "main");
+      git("add", ".");
+      git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "Older installed release");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    }
+    f.installs.length = 0;
+    expect((await setupFounders({ ...f.options, check: true })).exitCode).toBe(1);
+    expect(f.installs).toEqual([]);
+    expect((await setupFounders(f.options)).exitCode).toBe(0);
+    expect(f.installs).toEqual([
+      "git:github.com/mistrjirka/pi-one-round-compaction",
+      "git:github.com/mistrjirka/pi-eigen-memory",
+    ]);
+    expect(fs.readFileSync(f.settingsFile, "utf8")).toBe(settings);
+    expect(fs.readFileSync(path.join(f.agentDir, "auth.json"), "utf8")).toBe(credentials);
+    expect((await setupFounders({ ...f.options, check: true })).exitCode).toBe(0);
+    f.installs.length = 0;
+    expect((await setupFounders(f.options)).exitCode).toBe(0);
+    expect(f.installs).toEqual([]);
   });
 
   test("dry-run and check never install, build, write profiles or prepare a runtime", async () => {

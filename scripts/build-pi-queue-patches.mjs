@@ -56,6 +56,10 @@ const modules = [
 	["packages/coding-agent/src/core/side-questions.ts", "dist/core/side-questions.js", "side-questions.js"],
 	// Cache maintenance and usage are part of the managed runtime RPC contract.
 	["packages/coding-agent/src/core/cache-compaction.ts", "dist/core/cache-compaction.js", "cache-compaction.js"],
+	// Decision reconciliation also applies to native and branch checkpoints.
+	["packages/coding-agent/src/core/compaction/compaction.ts", "dist/core/compaction/compaction.js", "compaction.js"],
+	["packages/coding-agent/src/core/compaction/utils.ts", "dist/core/compaction/utils.js", "compaction-utils.js"],
+	["packages/coding-agent/src/core/compaction/branch-summarization.ts", "dist/core/compaction/branch-summarization.js", "branch-summarization.js"],
 	["packages/coding-agent/src/core/cache-warmer.ts", "dist/core/cache-warmer.js", "cache-warmer.js"],
 	["packages/coding-agent/src/core/provider-usage.ts", "dist/core/provider-usage.js", "provider-usage.js"],
 	["packages/coding-agent/src/core/settings-defaults.ts", "dist/core/settings-defaults.js", "settings-defaults.js"],
