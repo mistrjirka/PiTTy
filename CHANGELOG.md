@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Reconcile old questions with later user answers in native and cache-aware compaction. Preserve each current decision, its scope and available source reference, and defer questions outside current work.
+- Update split-turn checkpoints as one current state so an answered question is not kept beside a newer answer. Keep existing session records and compaction settings compatible.
+
 ## 1.2.54
 
 - Remove the automatically generated duplicate tool directory from the managed Pi prompt. Preserve native tool declarations, routing guidance, explicit custom tool sections and codemode discovery.
