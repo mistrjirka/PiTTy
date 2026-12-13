@@ -4,7 +4,7 @@ import { ToolMessage } from "./message-tool-card.tsx";
 /** Message display, tool detail UI, and stable formatting | message-view. */
 
 import type { MarkdownRenderable } from "@opentui/core";
-import { createMarkdownLinkProps } from "./markdown-links.ts";
+import { createMathMarkdownProps } from "./math-renderer.ts";
 import { createMermaidBlockRenderer } from "./mermaid-renderer.ts";
 import { useTerminalDimensions } from "@opentui/solid";
 import { type Accessor, createEffect, createMemo, Show } from "solid-js";
@@ -93,8 +93,8 @@ export function MessageView(props: {
 	let thinkingMarkdown: MarkdownRenderable | undefined;
 	let finalAnswer: MarkdownRenderable | undefined;
 	const renderMermaid = createMermaidBlockRenderer(() => finalAnswer);
-	const thinkingLinks = createMarkdownLinkProps(() => thinkingMarkdown);
-	const answerLinks = createMarkdownLinkProps(() => finalAnswer);
+	const thinkingLinks = createMathMarkdownProps(() => thinkingMarkdown);
+	const answerLinks = createMathMarkdownProps(() => finalAnswer, renderMermaid);
 	// OpenTUI restyles custom Markdown blocks on tableOptions assignment.
 	// Keep these options stable across message metadata refreshes.
 	const thinkingTableOptions = {
@@ -311,7 +311,6 @@ export function MessageView(props: {
 							fg={colors.textBright}
 							conceal
 							streaming
-							renderBlock={renderMermaid}
 							renderAfter={finalizeMarkdownAfterRender}
 							tableOptions={answerTableOptions()}
 						/>

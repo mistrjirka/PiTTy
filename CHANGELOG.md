@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Render inline and display LaTeX in Markdown, including fractions, roots, scripts, sums, integrals and matrices, using selectable terminal text.
+- Keep original formulas available, preserve code spans and fenced source code, and fall back to source for unsupported expressions.
+- Load the parser only when math is present and bound the rendered-equation cache.
+
 ## 1.3.0
 
 - Keep assistant progress messages visible in their original order when completed tool runs collapse. Each tool-only run remains expandable.

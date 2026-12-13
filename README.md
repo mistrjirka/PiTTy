@@ -28,6 +28,7 @@ An empty session opens straight into the chat with a passive dashboard of recent
 ## What's different from Pi's TUI
 
 - **The prompt stays put.** The transcript scrolls on its own. Scrolling upward loads older messages automatically and keeps your reading position.
+- **Mathematical notation.** Inline and display LaTeX render as selectable terminal equations, without a browser or graphics protocol.
 - **Quiet transcript.** Completed tool runs collapse while assistant text stays visible. Click a Tool trace heading to expand its calls. Each call shows its status, argument and duration. `Ctrl+O` expands tool details.
 - **Subagents in the sidebar.** The right sidebar shows the agent tree under `◆ Main`. Open an agent to see its transcript in the main view, steer it, or pause, resume and stop it.
 - **Context and speed at a glance.** The sidebar shows how much context is left and the model's live tokens per second, marked faster, usual or slower than its own median. Subagents contribute their own measured model speed and first-token latency to the same model history. Selecting a child shows its latest measurement.

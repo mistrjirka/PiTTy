@@ -87,6 +87,14 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 | `Esc` | Cancel a pending-message edit, close the active dialog/inspector, or abort the current Pi turn |
 | `Ctrl+C` twice from an empty draft | Exit PiTTy |
 
+## Mathematical equations
+
+PiTTy renders inline LaTeX delimited by `$...$` or `\(...\)`, and display equations delimited by `$$...$$`, `\[...\]` or a fenced `math` block.
+
+Inline math uses Unicode symbols and scripts, with explicit parentheses for complex expressions. Display math uses aligned terminal cells for stacked fractions, limits, roots, matrices and other supported notation. Click **LaTeX equation · show source** to view the original formula. Wide equations scroll horizontally.
+
+Math is typeset locally after an assistant message finishes, using KaTeX to parse the source. It does not need a browser, graphics protocol or external TeX installation. Terminal font coverage affects the glyphs. This is terminal typography, not pixel-perfect TeX: unsupported or oversized expressions fall back to their source. Code spans and non-math code blocks remain unchanged. The saved conversation is never rewritten.
+
 ## Reading conversation history
 
 Scroll upward with the mouse wheel, `PgUp`, or the scrollbar to load older messages automatically. PiTTy adds history in batches and preserves the message you are reading. Returning to the latest messages restores the bounded live transcript window.
