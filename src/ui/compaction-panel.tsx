@@ -14,7 +14,7 @@ import { formatDuration } from "./duration.ts";
 import { colors, getMarkdownStyle } from "./theme.ts";
 
 import { createMemo, Show } from "solid-js";
-import { createMarkdownLinkProps } from "./markdown-links.ts";
+import { createMathMarkdownProps } from "./math-renderer.ts";
 import type { MarkdownRenderable } from "@opentui/core";
 
 const BAR_WIDTH = 16;
@@ -284,7 +284,7 @@ export function CompactedSummary(props: {
 }) {
 	const expanded = createMemo(() => props.expanded());
 	let markdown: MarkdownRenderable | undefined;
-	const links = createMarkdownLinkProps(() => markdown);
+	const links = createMathMarkdownProps(() => markdown);
 	const finalizeSummary = function (this: MarkdownRenderable) {
 		if (!this.streaming) return;
 		queueMicrotask(() => {
