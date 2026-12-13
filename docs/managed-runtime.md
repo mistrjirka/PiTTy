@@ -24,7 +24,7 @@ For local source builds with matching upstream packages, run `npm run install:fo
 
 Starting with v1.2.54, native tool declarations carry tool names, descriptions and schemas without an automatically generated duplicate tool directory in the prompt. Routing guidelines, explicit custom tool sections and codemode discovery remain available. Eigen Memory 0.12.1 supplies its shared write instructions once when at least one memory-write tool is active.
 
-Restart PiTTy to load the updated runtime and extensions. An existing conversation can retain the old instructions in its cached history. Compact it or start a new conversation to obtain the full prompt reduction.
+Restart PiTTy to load the updated runtime and extensions. A new conversation receives the full prompt reduction immediately. For an existing conversation, send one normal message after restarting so Pi records the updated prompt, then compact to remove the old instructions from its cached history.
 
 The packaged prompt integration check also verifies native tool execution and custom prompts:
 
