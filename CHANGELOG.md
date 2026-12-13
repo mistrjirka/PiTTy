@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.3
+
+- Load background-command input promotion in managed RPC subagents, so parent messages can release foreground shell calls without stopping or restarting the process.
+- Keep successful subagents alive until their background work has completed and the child can process the result. New parent input remains responsive.
+- Prefer background execution for long child commands, preserve execution deadlines, and require pi-subagent 0.6.6 to retain `bash_wait` in restricted profiles.
+
 ## 1.3.2
 
 - Require Eigen Memory 0.13.0 and one-round compaction 0.4.9 for maintained installations so upgrades include the recall and decision-state fixes.

@@ -131,7 +131,7 @@ test("refresh accepts a published commit behind stale origin metadata, but prese
   const remote = path.join(root, "remote.git");
   fs.mkdirSync(directory);
   fs.writeFileSync(path.join(root, "settings.json"), JSON.stringify({ packages: [entry.source] }));
-  fs.writeFileSync(path.join(directory, "package.json"), JSON.stringify({ name: entry.names[0], version: "0.6.5" }));
+  fs.writeFileSync(path.join(directory, "package.json"), JSON.stringify({ name: entry.names[0], version: "0.6.6" }));
   fs.writeFileSync(path.join(directory, "index.ts"), "export default () => {};\n");
   const git = (...args: string[]) => execFileSync("git", args, { cwd: directory, stdio: "pipe" }).toString().trim();
   const commit = () => git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qam", "Fixture");
