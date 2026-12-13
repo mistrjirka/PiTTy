@@ -91,7 +91,7 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 
 Scroll upward with the mouse wheel, `PgUp`, or the scrollbar to load older messages automatically. PiTTy adds history in batches and preserves the message you are reading. Returning to the latest messages restores the bounded live transcript window.
 
-After a successful final answer, completed tool runs collapse into expandable Tool trace headings. Assistant progress text, your messages and the final answer stay visible in their original order. Reopening a completed conversation uses the same folding, including messages sent while the agent was working. Click a Tool trace heading to show its calls. Active and interrupted work remains visible.
+After a successful final answer or the next user message, completed tool runs collapse into expandable Tool trace headings. Assistant progress text, your messages and the final answer stay visible in their original order. Reopened conversations use the same folding, including tool runs between user messages with no final answer. Click a Tool trace heading to show its calls. Running tools and interrupted assistant messages remain visible.
 
 ## Sessions
 

@@ -3,7 +3,7 @@
 ## 1.3.0
 
 - Keep assistant progress messages visible in their original order when completed tool runs collapse. Each tool-only run remains expandable.
-- Preserve steering metadata in restored and live messages so completed turns that include corrections fold consistently after loading history.
+- Collapse completed tool runs when the next user message arrives, including restored history with no final answer between user messages.
 - Load older messages automatically when scrolling upward. Preserve the visible message through layout updates, guard against duplicate loads, and retain the bounded live transcript window.
 
 ## 1.2.54
