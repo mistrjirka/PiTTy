@@ -123,10 +123,11 @@ test("a later user folds completed tools without a final and keeps that expansio
     { role: "assistant", stopReason: "toolUse", timestamp: 4,
       content: [{ type: "text", text: "PROGRESS_TWO" }] },
   ])));
-  model.apply({ type: "tool_execution_start", toolCallId: "running", toolName: "bash", args: { command: "slow command" } });
+  const apply = (event: Record<string, unknown>) => model.apply(event);
+  apply({ type: "tool_execution_start", toolCallId: "running", toolName: "bash", args: { command: "slow command" } });
   const user = { role: "user", content: "SECOND_USER", timestamp: 5 };
-  model.apply({ type: "message_start", message: user });
-  model.apply({ type: "message_end", message: user });
+  apply({ type: "message_start", message: user });
+  apply({ type: "message_end", message: user });
   const [items, setItems] = createSignal([...model.items]);
   const byId = createMemo(() => new Map(items().map(item => [item.id, item])));
   const [expanded, setExpanded] = createSignal(new Set<string>());
@@ -167,8 +168,8 @@ test("a later user folds completed tools without a final and keeps that expansio
   await settle();
   expect(setup.renderer.root.findDescendantById(completed.id) !== undefined).toBe(true);
 
-  model.apply({ type: "message_start", message: { role: "assistant", content: [], timestamp: 6 } });
-  model.apply({ type: "message_end", message: { role: "assistant", stopReason: "stop", timestamp: 7,
+  apply({ type: "message_start", message: { role: "assistant", content: [], timestamp: 6 } });
+  apply({ type: "message_end", message: { role: "assistant", stopReason: "stop", timestamp: 7,
     content: [{ type: "text", text: "LATER_FINAL" }] } });
   setItems([...model.items]);
   await settle();
