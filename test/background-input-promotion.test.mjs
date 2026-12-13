@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import backgroundInputPromotion, { promoteForegroundCommands } from "../src/pi-extensions/bg-input-promotion.mjs";
 
 const KEY = Symbol.for("pi-bg-bash.registry");
+const SESSIONS = Symbol.for("pi-bg-bash.sessions");
+const originalSessions = globalThis[SESSIONS];
 const SESSION = "test-session";
 const original = globalThis[KEY];
 afterEach(() => {
+	if (originalSessions === undefined) delete globalThis[SESSIONS];
+	else globalThis[SESSIONS] = originalSessions;
 	if (original === undefined) delete globalThis[KEY];
 	else globalThis[KEY] = original;
 });
@@ -41,6 +45,25 @@ function handlersFor(state) {
 }
 
 describe("background handoff after accepted input", () => {
+	it("promotes only the matching registry in the v0.8 session table", async () => {
+		const state = Object.assign(registry(), { sessionId: SESSION });
+		const other = Object.assign(registry("other-session"), { sessionId: "other-session" });
+		const own = foreground(state);
+		const unrelated = foreground(other);
+		globalThis[SESSIONS] = new Map([[SESSION, state], ["other-session", other]]);
+		delete globalThis[KEY];
+		const handlers = new Map();
+		backgroundInputPromotion({ on(name, handler) { handlers.set(name, handler); } });
+		await handlers.get("input_queued")({ source: "rpc" }, state.ctx);
+		assert.equal(own.count(), 1);
+		assert.equal(unrelated.count(), 0);
+		const event = { toolName: "bash", toolCallId: own.task.toolCallId, input: { timeout: 30 },
+			content: [{ type: "text", text: "The user pressed ctrl+shift+b after 2.1 s: running" }] };
+		assert.equal(handlers.get("tool_result")(event, other.ctx), undefined);
+		assert.equal(handlers.get("tool_result")(event, state.ctx).content[0].text, "A new user message arrived: running");
+		assert.equal(own.task.deadline, 31_000);
+	});
+
 	it("does nothing without the plugin or for another session", async () => {
 		assert.deepEqual(await promoteForegroundCommands(undefined, SESSION), []);
 		const state = registry("other-session");

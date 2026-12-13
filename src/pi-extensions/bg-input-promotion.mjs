@@ -2,7 +2,7 @@
  * Release pi-bg-bash's foreground wait after RPC input has entered Pi's queue.
  * The plugin retains the same process, log and task completion handling.
  */
-const KEY = Symbol.for("pi-bg-bash.registry");
+import { backgroundRegistry } from "./bg-registry.mjs";
 
 /** Return tasks adopted by this handoff, or none when the plugin is absent. */
 export async function promoteForegroundCommands(registry, sessionId) {
@@ -31,23 +31,30 @@ function preserveExecutionDeadline(task, input) {
 }
 
 export default function backgroundInputPromotion(pi) {
-	const promoted = new Set();
+	const promoted = new Map();
+	let lastSessionId;
 	pi.on("input_queued", async (event, ctx) => {
 		if (event.source !== "rpc") return;
-		const tasks = await promoteForegroundCommands(
-			globalThis[KEY], ctx.sessionManager.getSessionId(),
-		);
-		for (const task of tasks) promoted.add(task.id);
+		const sessionId = ctx.sessionManager.getSessionId();
+		lastSessionId = sessionId;
+		const tasks = await promoteForegroundCommands(backgroundRegistry(sessionId), sessionId);
+		if (!tasks.length) return;
+		const ids = promoted.get(sessionId) ?? new Set();
+		for (const task of tasks) ids.add(task.id);
+		promoted.set(sessionId, ids);
 	});
-	pi.on("tool_result", (event) => {
-		if (event.toolName !== "bash" || !promoted.size) return;
-		const registry = globalThis[KEY];
+	pi.on("tool_result", (event, ctx) => {
+		const sessionId = ctx?.sessionManager?.getSessionId() ?? lastSessionId;
+		const ids = promoted.get(sessionId);
+		if (event.toolName !== "bash" || !ids?.size) return;
+		const registry = backgroundRegistry(sessionId);
 		const task = [...(registry?.tasks?.values() ?? [])].find(
-			(entry) => entry.toolCallId === event.toolCallId && promoted.has(entry.id),
+			(entry) => entry.toolCallId === event.toolCallId && ids.has(entry.id),
 		);
 		if (!task) return;
 		preserveExecutionDeadline(task, event.input);
-		promoted.delete(task.id);
+		ids.delete(task.id);
+		if (!ids.size) promoted.delete(sessionId);
 		// The plugin calls every manual promotion a keyboard shortcut.
 		// Preserve its output while reporting the actual reason for this handoff.
 		let changed = false;
@@ -68,5 +75,8 @@ export default function backgroundInputPromotion(pi) {
 			...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }),
 		};
 	});
-	pi.on("session_shutdown", () => promoted.clear());
+	pi.on("session_shutdown", (_event, ctx) => {
+		const sessionId = ctx?.sessionManager?.getSessionId() ?? lastSessionId;
+		promoted.delete(sessionId);
+	});
 }

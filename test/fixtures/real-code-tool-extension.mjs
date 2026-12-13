@@ -71,12 +71,14 @@ export default function (pi) {
     writeFileSync(path.join(directory, "accepted-input.json"), JSON.stringify(event));
   });
   pi.registerCommand("code-fixture-snapshot", {
-    handler: async () => {
-      const registry = globalThis[Symbol.for("pi-bg-bash.registry")];
+    handler: async (_args, ctx) => {
+      const sessionId = ctx.sessionManager.getSessionId();
+      const registry = globalThis[Symbol.for("pi-bg-bash.sessions")]?.get(sessionId)
+        ?? globalThis[Symbol.for("pi-bg-bash.registry")];
       writeFileSync(path.join(directory, "background-snapshot.json"), JSON.stringify({
         foreground: registry?.foreground?.size ?? 0,
         foregroundStartedAt: [...(registry?.foreground ?? [])].map((run) => run.startedAt),
-        groups: [...(registry?.groups ?? [])],
+        groups: [...(registry?.groups?.keys() ?? [])],
         tasks: [...(registry?.tasks?.values() ?? [])].map((task) => ({
           id: task.id, pid: task.pid, state: task.state, toolCallId: task.toolCallId,
           startedAt: task.startedAt, deadline: task.deadline, logPath: task.logPath,

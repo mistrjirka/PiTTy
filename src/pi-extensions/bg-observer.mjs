@@ -4,7 +4,7 @@
  * append messages to the model context, or read command output.
  */
 export const STATUS_KEY = "pitty.bg.v1";
-const KEY = Symbol.for("pi-bg-bash.registry");
+import { backgroundRegistry } from "./bg-registry.mjs";
 const MAX_TASKS = 100;
 const MAX_COMMAND_CHARS = 32_768;
 
@@ -36,7 +36,7 @@ export default function backgroundObserver(pi) {
 
 	const publish = () => {
 		if (!ctx || !sessionId) return;
-		const registry = globalThis[KEY];
+		const registry = backgroundRegistry(sessionId);
 		const tasks = snapshotBackgroundTasks(registry, sessionId);
 		// Nothing installed/running and nothing to clear.
 		if (!tasks.length && !previous) return;
