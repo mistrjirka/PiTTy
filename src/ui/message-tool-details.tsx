@@ -171,12 +171,16 @@ export function ToolDetails(props: {
 		let ancestor = source?.parent;
 		while (ancestor) {
 			if (ancestor instanceof ScrollBoxRenderable) {
+				const previousTop = ancestor.scrollTop;
 				ancestor.scrollBy(
 					(direction === "down" ? 1 : -1) *
 						Math.max(1, event.scroll?.delta ?? 1) *
 						3,
 					"absolute",
 				);
+				// With no offset change, let the transcript receive the upward
+				// intent so it can load earlier history at the top.
+				if (direction === "up" && previousTop === 0 && ancestor.scrollTop === 0) return;
 				event.preventDefault();
 				event.stopPropagation();
 				return;

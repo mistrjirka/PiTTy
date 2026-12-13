@@ -5,6 +5,12 @@
 - Reconcile old questions with later user answers in native and cache-aware compaction. Preserve each current decision, its scope and available source reference, and defer questions outside current work.
 - Update split-turn checkpoints as one current state so an answered question is not kept beside a newer answer. Keep existing session records and compaction settings compatible.
 
+## 1.3.0
+
+- Keep assistant progress messages visible in their original order when completed tool runs collapse. Each tool-only run remains expandable.
+- Collapse completed tool runs when the next user message arrives, including restored history with no final answer between user messages.
+- Load older messages automatically when scrolling upward. Preserve the visible message through layout updates, guard against duplicate loads, and retain the bounded live transcript window.
+
 ## 1.2.54
 
 - Remove the automatically generated duplicate tool directory from the managed Pi prompt. Preserve native tool declarations, routing guidance, explicit custom tool sections and codemode discovery.

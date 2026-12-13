@@ -27,8 +27,8 @@ An empty session opens straight into the chat with a passive dashboard of recent
 
 ## What's different from Pi's TUI
 
-- **The prompt stays put.** The transcript scrolls on its own, so long conversations never push the input away.
-- **Quiet transcript.** Each tool call is one row: status, tool, argument, duration. Timeouts over 10s show next to the duration. `Ctrl+O` expands details.
+- **The prompt stays put.** The transcript scrolls on its own. Scrolling upward loads older messages automatically and keeps your reading position.
+- **Quiet transcript.** Completed tool runs collapse while assistant text stays visible. Click a Tool trace heading to expand its calls. Each call shows its status, argument and duration. `Ctrl+O` expands tool details.
 - **Subagents in the sidebar.** The right sidebar shows the agent tree under `◆ Main`. Open an agent to see its transcript in the main view, steer it, or pause, resume and stop it.
 - **Context and speed at a glance.** The sidebar shows how much context is left and the model's live tokens per second, marked faster, usual or slower than its own median. Subagents contribute their own measured model speed and first-token latency to the same model history. Selecting a child shows its latest measurement.
 - **Steer immediately.** Send a correction while the model is responding. Running Python calls yield a handle and keep their completed work.
@@ -111,7 +111,7 @@ Inside PiTTy, the essentials are: `Enter` sends (or accepts a slash suggestion),
 
 ## Managed Pi runtime (automatic)
 
-`pitty upgrade` also stages a patched private copy of Pi. It adds cache-preserving steering, editable pending messages, session memory and Python tool checkpoints. Large Python results use compact previews with saved output that the agent can read in pages. It leaves global Pi, settings, credentials and sessions unchanged. Upgrades also refresh installed, unpinned maintained Pi extensions and owned agent profiles; use `pitty upgrade --no-extensions` to skip extension refresh. If your installed Pi differs from the verified version (currently **Pi 1.9.0** with **pi-code-tool 0.6.2**), PiTTy prepares the matching private Pi base when possible. Otherwise it reports why the managed runtime is unavailable. Opt out with `PITTY_USE_UPSTREAM_PI=1 pitty`. Details: [Managed Pi runtime](docs/managed-runtime.md).
+`pitty upgrade` also stages a patched private copy of Pi. It adds cache-preserving steering, editable pending messages, session memory and Python tool checkpoints. Large Python results use compact previews with saved output that the agent can read in pages. It leaves global Pi, settings, credentials and sessions unchanged. Upgrades also refresh installed, unpinned maintained Pi extensions and owned agent profiles; use `pitty upgrade --no-extensions` to skip extension refresh. If your installed Pi differs from the verified version (currently **Pi 1.10.0** with **pi-code-tool 0.6.2**), PiTTy prepares the matching private Pi base when possible. Otherwise it reports why the managed runtime is unavailable. Opt out with `PITTY_USE_UPSTREAM_PI=1 pitty`. Details: [Managed Pi runtime](docs/managed-runtime.md).
 
 ## Optional integrations
 

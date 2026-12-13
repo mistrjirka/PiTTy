@@ -68,7 +68,7 @@ test("live final answer unmounts completed trace, next turn stays open, and manu
 	expect(frame()).toContain("Tool trace · 1 tool call");
 	expect(frame()).toContain("request-1");
 	expect(frame()).toContain("final-1");
-	expect(frame()).not.toContain("progress-1");
+	expect(frame()).toContain("progress-1");
 	expect(exists(firstTool)).toBeUndefined();
 	startTurn(2);
 	await flush();
@@ -135,4 +135,56 @@ test("collapsing a completed 100-call trace destroys its native message cards", 
 	expect(setup.captureCharFrame()).toContain("100 tool calls");
 	expect(setup.captureCharFrame()).toContain("Finished.");
 	expect(foldedObjects).toBeLessThan(expandedObjects/4);
+});
+
+
+test("a new user folds finished tools without a final and later answers preserve manual expansion", async () => {
+	const rows: ConversationItem[] = [
+		{ kind: "user", id: "first-user", text: "FIRST_USER", timestamp: 1, optimistic: false },
+		{ kind: "assistant", id: "plan", text: "VISIBLE_PLAN", thinking: "", timestamp: 2, status: "done", stopReason: "toolUse" },
+		{ kind: "tool", id: "finished-tool", toolCallId: "finished", name: "read", args: {}, output: "FINISHED_OUTPUT", timestamp: 3, status: "done", isError: false },
+		{ kind: "assistant", id: "progress", text: "VISIBLE_PROGRESS", thinking: "", timestamp: 4, status: "done", stopReason: "toolUse" },
+		{ kind: "tool", id: "running-tool", toolCallId: "running", name: "bash", args: {}, output: "RUNNING_OUTPUT", timestamp: 5, status: "streaming", isError: false },
+	];
+	const [items, setItems] = createSignal(rows);
+	const [expanded, setExpanded] = createSignal(new Set<string>());
+	const setup = await mount(() => (
+		<box width="100%" height="100%" flexDirection="column">
+			<TranscriptRows visibleItems={items} spawnGroupByFirstId={() => new Map()}
+				toolExpanded={id => expanded().has(id)} toggleTool={id => setExpanded(previous => {
+					const next = new Set(previous);
+					if (next.has(id)) next.delete(id); else next.add(id);
+					return next;
+				})}
+				inspectTarget={() => {}} now={() => 0} renderItem={id => <text id={id}>{
+					(() => { const item = items().find(row => row.id === id); return item?.kind === "tool" ? item.output : item?.kind === "user" || item?.kind === "assistant" ? item.text : ""; })()
+				}</text>} />
+		</box>
+	), 100, 25);
+	const flush = async () => { await setup.flush(); await setup.waitForVisualIdle({ quietFrames: 2, maxFrames: 120 }); };
+	const exists = (id: string) => setup.renderer.root.findDescendantById(id);
+	expect(exists("finished-tool")).toBeDefined();
+	setItems([...rows, { kind: "user", id: "next-user", text: "NEXT_USER", timestamp: 6, optimistic: true }]);
+	await flush();
+	const traceId = "trace:next-user:finished-tool";
+	const header = exists(traceId + "-toggle")!;
+	expect(header).toBeDefined();
+	expect(exists("finished-tool")).toBeUndefined();
+	expect(exists("running-tool")).toBeDefined();
+	for (const text of ["FIRST_USER", "VISIBLE_PLAN", "VISIBLE_PROGRESS", "NEXT_USER", "RUNNING_OUTPUT"])
+		expect(setup.captureCharFrame()).toContain(text);
+	await setup.mockMouse.click(header.x + 2, header.y);
+	await flush();
+	const expandedTool = exists("finished-tool");
+	expect(expandedTool).toBeDefined();
+	setItems([...items(), { kind: "assistant", id: "later-final", text: "LATER_FINAL", thinking: "", timestamp: 7, status: "done", stopReason: "stop" }]);
+	await flush();
+	expect(exists(traceId + "-toggle")).toBe(header);
+	expect(exists("finished-tool")).toBe(expandedTool);
+	expect(exists("running-tool")).toBeDefined();
+	expect(setup.captureCharFrame()).toContain("LATER_FINAL");
+	await setup.mockMouse.click(header.x + 2, header.y);
+	await flush();
+	expect(exists("finished-tool")).toBeUndefined();
+	expect(exists("running-tool")).toBeDefined();
 });

@@ -93,5 +93,5 @@ export type KeyboardPorts = {
 	thinkingExpanded: Accessor<boolean>;
 	toast: (text: string, tone?: Toast["tone"], duration?: number) => void;
 	todoDetailId: Accessor<string | undefined>;
-	updateScrollPosition: () => void;
+	updateScrollPosition: (loadOlderAtTop?: boolean) => void;
 };

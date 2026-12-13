@@ -91,7 +91,7 @@ export interface AppMainContentsProps {
 	toggleTool: (id: string) => void;
 	diffExpanded: (id: string) => boolean;
 	toggleDiff: (id: string) => void;
-	updateScrollPosition: () => void;
+	updateScrollPosition: (loadOlderAtTop?: boolean) => void;
 	focusMainPrompt: () => void;
 	startupPhase: Accessor<StartupPhase>;
 	startupStartedAt: number;
@@ -102,7 +102,6 @@ export interface AppMainContentsProps {
 	setSessionSelectorOpen: Setter<boolean>;
 	switchToSession: (choice: SessionChoice) => Promise<void>;
 	hiddenMessageCount: Accessor<number>;
-	loadOlderMessages: () => void;
 	spawnGroupByFirstId: Accessor<Map<string, SpawnGroup>>;
 	visibleItems: Accessor<ConversationItem[]>;
 	renderItemEntry: (id: string) => JSX.Element | null;
@@ -245,7 +244,7 @@ export function AppMainContents(props: AppMainContentsProps) {
 							scrollRef={(value) => {
 								props.setScroll(value);
 							}}
-							onScroll={() => queueMicrotask(props.updateScrollPosition)}
+							onScroll={loadOlderAtTop => queueMicrotask(() => props.updateScrollPosition(loadOlderAtTop))}
 							onFocusPrompt={props.focusMainPrompt}
 							startupPhase={props.startupPhase}
 							startupStartedAt={props.startupStartedAt}
@@ -261,7 +260,6 @@ export function AppMainContents(props: AppMainContentsProps) {
 								void props.switchToSession(choice);
 							}}
 							hiddenCount={props.hiddenMessageCount}
-							loadOlder={props.loadOlderMessages}
 							spawnGroupByFirstId={props.spawnGroupByFirstId}
 							visibleItems={props.visibleItems}
 							toolExpanded={props.toolExpanded}

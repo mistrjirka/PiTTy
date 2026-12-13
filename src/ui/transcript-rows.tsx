@@ -1,6 +1,6 @@
 /** Stable synthetic row identities let Solid dispose completed trace contents
  * rather than merely hiding native renderables or rebuilding the entire chat. */
-import { createMemo, For, Show, type Accessor, type JSX } from "solid-js";
+import { batch, createEffect, createMemo, For, on, Show, type Accessor, type JSX } from "solid-js";
 import type { ConversationItem } from "../types.ts";
 import { preserveReferencedList } from "./list-stability.ts";
 import { SpawnGroupCard, type SpawnGroup } from "./spawn-group.tsx";
@@ -17,6 +17,30 @@ export function TranscriptRows(props: {
 	now: Accessor<number>;
 }) {
 	const projection = createMemo(() => projectTranscriptRows(props.visibleItems(), props.spawnGroupByFirstId()));
+	createEffect(on(projection, (next, previous) => {
+		if (!previous) return;
+		const expandedTraces = [...previous.traces.values()].filter(trace => props.toolExpanded(trace.id));
+		if (!expandedTraces.length) return;
+		const expandedMembers = new Set(expandedTraces.flatMap(trace => trace.memberIds));
+		const currentMembers = new Set<string>();
+		const expand: string[] = [];
+		for (const trace of next.traces.values()) {
+			let inheritsExpansion = false;
+			for (const id of trace.memberIds) {
+				currentMembers.add(id);
+				if (expandedMembers.has(id)) inheritsExpansion = true;
+			}
+			if (inheritsExpansion && !props.toolExpanded(trace.id)) expand.push(trace.id);
+		}
+		// Completion can merge runs around a previously active tool. Move explicit
+		// expansion choices to the new group, but retain choices outside the window.
+		const retire = expandedTraces.filter(trace => !next.traces.has(trace.id) &&
+			trace.memberIds.some(id => currentMembers.has(id)));
+		batch(() => {
+			for (const id of expand) props.toggleTool(id);
+			for (const trace of retire) props.toggleTool(trace.id);
+		});
+	}));
 	const topRows = createMemo<string[]>((previous) => preserveReferencedList(previous, projection().rowIds));
 	const byId = createMemo(() => new Map(props.visibleItems().map(item => [item.id, item])));
 	const renderBasic = (id: string): JSX.Element | null => {
@@ -48,10 +72,9 @@ export function TranscriptRows(props: {
 		const expanded = createMemo(() => props.toolExpanded(id));
 		const innerRows = createMemo<string[]>((previous) => preserveReferencedList(previous, trace().rowIds));
 		const summary = createMemo(() => {
-			const { toolCount, assistantCount, failedCount } = trace();
+			const { toolCount, failedCount } = trace();
 			return [
 				toolCount ? `${toolCount} tool call${toolCount === 1 ? "" : "s"}` : "",
-				assistantCount ? `${assistantCount} intermediate message${assistantCount === 1 ? "" : "s"}` : "",
 				failedCount ? `${failedCount} failed` : "",
 			].filter(Boolean).join(" · ");
 		});

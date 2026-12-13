@@ -20,7 +20,7 @@ import { colors } from "./theme.ts";
 
 export type TranscriptPaneProps = {
 	scrollRef: (scroll: ScrollBoxRenderable) => void;
-	onScroll: () => void;
+	onScroll: (loadOlderAtTop?: boolean) => void;
 	onFocusPrompt: () => void;
 	startupPhase: Accessor<StartupPhase>;
 	startupStartedAt: number;
@@ -32,7 +32,6 @@ export type TranscriptPaneProps = {
 	height: () => number;
 	onSelectSession: (choice: SessionChoice) => void;
 	hiddenCount: Accessor<number>;
-	loadOlder: () => void;
 	spawnGroupByFirstId: Accessor<Map<string, SpawnGroup>>;
 	visibleItems: Accessor<ConversationItem[]>;
 	toolExpanded: (id: string) => boolean;
@@ -66,13 +65,14 @@ export function TranscriptPane(props: TranscriptPaneProps) {
 			paddingLeft={2}
 			paddingRight={2}
 			verticalScrollbarOptions={{
+				onChange: () => props.onScroll(),
 				showArrows: false,
 				trackOptions: {
 					foregroundColor: colors.borderStrong,
 					backgroundColor: colors.background,
 				},
 			}}
-			onMouseScroll={props.onScroll}
+			onMouseScroll={event => props.onScroll(event.scroll?.direction === "up")}
 			onMouseDown={props.onFocusPrompt}
 		>
 			<Show when={props.startupPhase().kind !== "ready"}>
@@ -95,26 +95,8 @@ export function TranscriptPane(props: TranscriptPaneProps) {
 				/>
 			</Show>
 			<Show when={props.hiddenCount() > 0}>
-				<box
-					id="load-older-messages"
-					height={2}
-					minHeight={2}
-					flexShrink={0}
-					justifyContent="center"
-					alignItems="center"
-					marginBottom={1}
-					backgroundColor={colors.panelSoft}
-					border={["bottom"]}
-					borderColor={colors.borderStrong}
-					onMouseDown={(event) => {
-						event.preventDefault();
-						event.stopPropagation();
-						props.loadOlder();
-					}}
-				>
-					<text fg={colors.cyan} attributes={1} wrapMode="none">
-						↑ Load older messages · {props.hiddenCount()} hidden
-					</text>
+				<box id="history-window-info" height={1} flexShrink={0} marginBottom={1} alignItems="center">
+					<text fg={colors.subtle}>↑ Scroll up for earlier messages</text>
 				</box>
 			</Show>
 			<TranscriptRows

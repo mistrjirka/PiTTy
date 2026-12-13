@@ -87,6 +87,12 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 | `Esc` | Cancel a pending-message edit, close the active dialog/inspector, or abort the current Pi turn |
 | `Ctrl+C` twice from an empty draft | Exit PiTTy |
 
+## Reading conversation history
+
+Scroll upward with the mouse wheel, `PgUp`, or the scrollbar to load older messages automatically. PiTTy adds history in batches and preserves the message you are reading. Returning to the latest messages restores the bounded live transcript window.
+
+After a successful final answer or the next user message, completed tool runs collapse into expandable Tool trace headings. Assistant progress text, your messages and the final answer stay visible in their original order. Reopened conversations use the same folding, including tool runs between user messages with no final answer. Click a Tool trace heading to show its calls. Running tools and interrupted assistant messages remain visible.
+
 ## Sessions
 
 Use `/sessions` or `/resume` to search sessions associated with the current project. Selecting a session reloads its conversation inside the same PiTTy process. If Pi is currently streaming, PiTTy asks before switching.
