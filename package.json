@@ -29,6 +29,7 @@
     "lovely-mermaid": "https://github.com/mistrjirka/lovely-mermaid/releases/download/pitty-v0.3.3.2/lovely-mermaid-0.3.3.tgz",
     "solid-js": "1.9.12",
     "strip-ansi": "7.1.2",
+    "tree-sitter-wasms": "0.1.13",
     "web-tree-sitter": "^0.25.10"
   },
   "devDependencies": {

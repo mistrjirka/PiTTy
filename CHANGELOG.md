@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Highlight fenced JSON, Python, shell, C/C++, CUDA (C++ grammar), Rust, Go, YAML, TOML, HTML/CSS, Java and Lua using local Tree-sitter grammars. Correct TSX highlighting and add Zig support. Colors follow the active theme, and unknown languages remain plain text.
+
 ## 1.3.3
 
 - Load background-command input promotion in managed RPC subagents, so parent messages can release foreground shell calls without stopping or restarting the process.
