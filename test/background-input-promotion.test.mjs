@@ -45,6 +45,16 @@ function handlersFor(state) {
 }
 
 describe("background handoff after accepted input", () => {
+	it("skips promotion if the context expires during launch", async () => {
+		const state = registry();
+		const run = foreground(state);
+		state.launching.add(Promise.resolve().then(() => {
+			state.ctx = { get sessionManager() { throw new Error("This extension ctx is stale after session replacement"); } };
+		}));
+		assert.deepEqual(await promoteForegroundCommands(state, SESSION), []);
+		assert.equal(run.count(), 0);
+	});
+
 	it("promotes only the matching registry in the v0.8 session table", async () => {
 		const state = Object.assign(registry(), { sessionId: SESSION });
 		const other = Object.assign(registry("other-session"), { sessionId: "other-session" });

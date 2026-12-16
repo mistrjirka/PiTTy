@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6
+
+- Subagents now use the provider and model selected in Settings. If the selection is unavailable, PiTTy reports it instead of silently choosing a similar ID such as Muse Ember Free. This release requires pi-subagent 0.6.7.
+- Switching sessions no longer makes the background task display read the previous session's expired context. Commands stay with their owning session.
+
 ## 1.3.5
 
 - Fix usage-rate and runout estimates when the provider’s reset timestamp shifts by one second without an actual reset.

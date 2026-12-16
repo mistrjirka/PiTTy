@@ -45,6 +45,28 @@ describe("read-only pi-bg observer", () => {
 		}
 	});
 
+	it("starts before the legacy plugin rebinds its invalidated context", () => {
+		const original = globalThis[KEY];
+		const handlers = new Map();
+		const statuses = [];
+		globalThis[KEY] = {
+			ctx: { get sessionManager() { throw new Error("This extension ctx is stale"); } },
+			tasks: new Map([["bg-1", makeTask("bg-1", other, "private command")]]),
+		};
+		try {
+			backgroundObserver({ on(name, handler) { handlers.set(name, handler); } });
+			handlers.get("session_start")({}, {
+				sessionManager: { getSessionId: () => SESSION },
+				ui: { setStatus(_key, value) { statuses.push(value); } },
+			});
+			assert.deepEqual(statuses, []);
+		} finally {
+			handlers.get("session_shutdown")?.({});
+			if (original === undefined) delete globalThis[KEY];
+			else globalThis[KEY] = original;
+		}
+	});
+
 	it("emits UI-only status and no tool/model hooks", () => {
 		const original = globalThis[KEY];
 		const handlers = new Map();

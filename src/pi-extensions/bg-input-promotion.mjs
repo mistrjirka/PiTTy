@@ -2,15 +2,15 @@
  * Release pi-bg-bash's foreground wait after RPC input has entered Pi's queue.
  * The plugin retains the same process, log and task completion handling.
  */
-import { backgroundRegistry } from "./bg-registry.mjs";
+import { backgroundRegistry, ownsForeground } from "./bg-registry.mjs";
 
 /** Return tasks adopted by this handoff, or none when the plugin is absent. */
 export async function promoteForegroundCommands(registry, sessionId) {
-	if (!registry || registry.ctx?.sessionManager?.getSessionId() !== sessionId ||
+	if (!ownsForeground(registry, sessionId) ||
 		!(registry.foreground instanceof Set) || !(registry.tasks instanceof Map)) return [];
 	// These gates wait for launch only, never for command completion.
 	if (registry.launching?.size) await Promise.all([...registry.launching]);
-	if (registry.ctx?.sessionManager?.getSessionId() !== sessionId) return [];
+	if (!ownsForeground(registry, sessionId)) return [];
 	const before = new Set(registry.tasks.keys());
 	for (const run of [...registry.foreground]) {
 		if (typeof run.promote === "function") run.promote("shortcut");
@@ -86,7 +86,7 @@ export default function backgroundInputPromotion(pi) {
 		if (event.toolName !== "bash" || !ids?.size) return;
 		const registry = backgroundRegistry(sessionId);
 		const task = [...(registry?.tasks?.values() ?? [])].find(
-			(entry) => entry.toolCallId === event.toolCallId && ids.has(entry.id),
+			(entry) => entry.ownerSessionId === sessionId && entry.toolCallId === event.toolCallId && ids.has(entry.id),
 		);
 		if (!task) return;
 		preserveExecutionDeadline(task, event.input);

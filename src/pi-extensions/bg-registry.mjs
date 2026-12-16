@@ -7,11 +7,20 @@ export function backgroundRegistry(sessionId) {
 	if (typeof sessionId !== "string") return undefined;
 	const sessions = globalThis[SESSIONS];
 	const current = sessions instanceof Map ? sessions.get(sessionId) : undefined;
-	if (current?.sessionId === sessionId) return current;
-	const legacy = globalThis[LEGACY];
-	const owner = legacy?.ctx?.sessionManager?.getSessionId();
-	if (owner !== undefined) return owner === sessionId ? legacy : undefined;
-	// Read-only observers can see a legacy registry before its context is
-	// bound. Only recognize it if it already contains a task owned here.
-	return [...(legacy?.tasks?.values() ?? [])].some(task => task.ownerSessionId === sessionId) ? legacy : undefined;
+	if (sessions instanceof Map) return current?.sessionId === sessionId ? current : undefined;
+	// At session_start the legacy plugin still holds the previous Pi context.
+	// Readers filter task.ownerSessionId. Only promotion needs the live context.
+	return globalThis[LEGACY];
+}
+
+export function ownsForeground(registry, sessionId) {
+	if (!registry || typeof sessionId !== "string" || registry.ending) return false;
+	if (registry.sessionId !== undefined && registry.sessionId !== sessionId) return false;
+	try {
+		return registry.ctx?.sessionManager?.getSessionId() === sessionId;
+	} catch (error) {
+		// Pi can invalidate the context while a launch gate is pending.
+		if (error?.message?.startsWith("This extension ctx is stale")) return false;
+		throw error;
+	}
 }
