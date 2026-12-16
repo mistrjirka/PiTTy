@@ -82,6 +82,20 @@ describe("recordUsageSample", () => {
 		expect(history[18_000]).toHaveLength(1);
 	});
 
+	test("throttles one-second drift but records resets independently per window", () => {
+		const weekly = window({ windowSeconds: 604_800 });
+		let history = recordUsageSample({}, { windows: [window(), weekly] }, 0);
+		history = recordUsageSample(history, {
+			windows: [window({ resetAt: 999 }), { ...weekly, resetAt: 2_000 }],
+		}, 60_000);
+		expect(history[18_000]).toHaveLength(1);
+		expect(history[604_800]).toHaveLength(2);
+		history = recordUsageSample(history, {
+			windows: [window({ usedPercent: 2, resetAt: 1_001 })],
+		}, 120_000);
+		expect(history[18_000]?.at(-1)?.usedPercent).toBe(2);
+	});
+
 	test("always records a new sample immediately after a reset", () => {
 		let history = recordUsageSample({}, usage, 1_000);
 		const resetUsage: CodexUsage = {
@@ -168,6 +182,38 @@ describe("persistence safety", () => {
 });
 
 describe("computeUsageStats", () => {
+	test("counts both increases across one-second reset drift", () => {
+		const samples = [
+			{ t: 0, usedPercent: 8, resetAt: 10_000 },
+			{ t: 1_800_000, usedPercent: 9, resetAt: 10_001 },
+		];
+		const current = window({ usedPercent: 10, resetAt: 10_000 });
+		const stats = computeUsageStats(samples, current, 3_600_000);
+		expect(stats.ratePercentPerHour).toBe(2);
+		expect(stats.lastHourDeltaPercent).toBe(2);
+		expect(stats.predictedRunoutAt).toBe(46 * 3_600_000);
+	});
+
+	test("accepts an hour anchor offset by one second", () => {
+		const samples = [{ t: 0, usedPercent: 8, resetAt: 10_001 }];
+		const current = window({ usedPercent: 10, resetAt: 10_000 });
+		expect(computeUsageStats(samples, current, 3_600_000).lastHourDeltaPercent).toBe(2);
+	});
+
+	test("never reaches back across a usage drop or a changed reset time", () => {
+		const current = window({ usedPercent: 10, resetAt: 10_000 });
+		const anchor = { t: 0, usedPercent: 8, resetAt: 10_000 };
+		for (const { usedPercent, resetAt, expectedRate } of [
+			{ usedPercent: 2, resetAt: 10_001, expectedRate: 8 },
+			{ usedPercent: 9, resetAt: 20_000, expectedRate: 0 },
+		]) {
+			const boundary = { t: 1_800_000, usedPercent, resetAt };
+			const stats = computeUsageStats([anchor, boundary], current, 3_600_000);
+			expect(stats.lastHourDeltaPercent).toBeUndefined();
+			expect(stats.ratePercentPerHour).toBe(expectedRate);
+		}
+	});
+
 	test("reports remaining percent from the live window", () => {
 		const stats = computeUsageStats([], window({ usedPercent: 30 }), 0);
 		expect(stats.remainingPercent).toBe(70);

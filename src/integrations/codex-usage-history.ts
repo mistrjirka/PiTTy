@@ -5,9 +5,7 @@ import path from "node:path";
 /**
  * A single point-in-time reading of one rate-limit window, persisted to disk
  * so consumption speed and a runout estimate can be derived across restarts.
- * `resetAt` (seconds, as returned by the API) doubles as an epoch id: it
- * only changes when the window actually resets, so samples can be grouped
- * by epoch without needing wall-clock reset detection.
+ * `resetAt` is the raw API timestamp in seconds, not an exact epoch id.
  */
 export type UsageSample = {
 	t: number;
@@ -30,6 +28,12 @@ export type UsageHistory = Record<number, UsageSample[]>;
 
 const MAX_HISTORY_MS = 31 * 24 * 60 * 60 * 1000;
 const MIN_SAMPLE_INTERVAL_MS = 4 * 60 * 1000;
+
+// The provider can shift the reset timestamp by a second between polls.
+function continuesEpoch(previous: UsageSample, next: UsageSample | UsageWindow): boolean {
+	return next.usedPercent >= previous.usedPercent &&
+		Math.abs(next.resetAt - previous.resetAt) <= 1;
+}
 
 export function defaultCodexUsageHistoryPath(): string {
 	const stateHome = process.env.XDG_STATE_HOME?.trim();
@@ -101,7 +105,7 @@ export function recordUsageSample(
 	for (const window of usage.windows) {
 		const existing = next[window.windowSeconds] ?? [];
 		const last = existing.at(-1);
-		const isReset = !last || last.resetAt !== window.resetAt;
+		const isReset = !last || !continuesEpoch(last, window);
 		const samples =
 			isReset || now - last.t >= MIN_SAMPLE_INTERVAL_MS
 				? [
@@ -141,7 +145,7 @@ const HOUR_ANCHOR_TOLERANCE_MS = 20 * 60_000;
 /**
  * Turns raw samples plus the live window reading into the derived stats
  * shown in the UI. Resets never count as "negative consumption": a drop in
- * `usedPercent` (or a change in `resetAt`) marks a new epoch, and only
+ * `usedPercent` (or a change beyond `resetAt` jitter) marks a new epoch, and only
  * within-epoch increases are summed towards the consumption rate.
  *
  * The burn rate is wall-clock (idle included) so runout reflects a realistic
@@ -160,37 +164,27 @@ export function computeUsageStats(
 	].sort((a, b) => a.t - b.t);
 
 	const hourAgo = now - 60 * 60_000;
-	const currentEpoch = ordered.filter(
-		(sample) => sample.resetAt === current.resetAt,
-	);
-	// The closest sample at or before `hourAgo` stands in for "an hour ago". If
-	// nothing was recorded within a grace window of that mark - e.g. PiTTy was
-	// closed for a stretch spanning it - the nearest sample could be many hours
-	// stale. Presenting that gap's raw delta as a per-hour rate would wildly
-	// misrepresent it, so treat it as no recent data instead.
 	let hourAnchor: UsageSample | undefined;
-	for (let i = currentEpoch.length - 1; i >= 0; i--) {
-		const sample = currentEpoch[i];
-		if (sample && sample.t <= hourAgo) {
-			if (sample.t >= hourAgo - HOUR_ANCHOR_TOLERANCE_MS) hourAnchor = sample;
-			break;
-		}
-	}
-	const lastHourDeltaPercent = hourAnchor
-		? Math.max(0, current.usedPercent - hourAnchor.usedPercent)
-		: undefined;
-
 	let consumed = 0;
 	for (let i = 1; i < ordered.length; i++) {
 		const prev = ordered[i - 1];
 		const curr = ordered[i];
 		if (!prev || !curr) continue;
-		if (curr.resetAt === prev.resetAt && curr.usedPercent >= prev.usedPercent) {
-			consumed += curr.usedPercent - prev.usedPercent;
+		if (!continuesEpoch(prev, curr)) {
+			// Keep earlier consumption, but never anchor across a reset.
+			hourAnchor = undefined;
+			continue;
 		}
-		// A reset epoch boundary (resetAt changed, or usedPercent dropped) is
-		// skipped: the gap it spans doesn't count as usage either way.
+		consumed += curr.usedPercent - prev.usedPercent;
+		// Keep the closest reading at or before the hour, excluding stale gaps.
+		if (prev.t <= hourAgo && prev.t >= hourAgo - HOUR_ANCHOR_TOLERANCE_MS) {
+			hourAnchor = prev;
+		}
 	}
+	const lastHourDeltaPercent = hourAnchor
+		? current.usedPercent - hourAnchor.usedPercent
+		: undefined;
+
 	const spanMs =
 		ordered.length > 1 ? (ordered.at(-1)?.t ?? 0) - (ordered[0]?.t ?? 0) : 0;
 	const hasEnoughSpan = spanMs >= MIN_RATE_SPAN_MS;
