@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5
+
+- Fix usage-rate and runout estimates when the provider’s reset timestamp shifts by one second without an actual reset.
+
 ## 1.3.4
 
 - Highlight fenced JSON, Python, shell, C/C++, CUDA (C++ grammar), Rust, Go, YAML, TOML, HTML/CSS, Java and Lua using local Tree-sitter grammars. Correct TSX highlighting and add Zig support. Colors follow the active theme, and unknown languages remain plain text.
