@@ -27,6 +27,11 @@ import { CodeCell, readCodeCell } from './execution.js';
 // Reuse the registry signature. Keep the full schema for custom helpers.
 export function compactHelperStubs(registry) {
     const notes = new Map([
+        ['http_get', 'GET HTTP(S) text, truncated after 262144 bytes.'],
+        ['save_tool', 'Define the named Python function with imports and one-line usage. Overwrites by name. Available after reset or next session. Define inline too for immediate use.'],
+        ['delete_tool', 'Delete a saved function.'],
+        ['list_saved_tools', 'List name and description.'],
+        ['read_tool', 'Return saved Python source without the description header.'],
         ['read', 'Read text or images. Offset is 1-based, limit in lines. Large text may truncate. Images appear as markers with attachments.'],
         ['write', 'Create parent directories and create or overwrite the file.'],
         ['edit', 'Match each edit once against the original. Merge overlapping edits.'],
@@ -350,37 +355,24 @@ export function createPythonExtension(options = {}) {
             const gatedNames = options.autoApprove ? [] : visibleRegistry.list().filter((tool) => tool.requiresApproval).map((tool) => tool.name);
             const writeHelpers = ['write', 'edit'].filter((name) => visibleRegistry.has(name));
             return [
-                'Run Python in a sandboxed interpreter with host tools available as plain',
-                'functions. Variables and functions persist across calls in this session.',
-                'Prefer this tool when you need to chain tool calls, loop, filter large',
-                'results, or compute — keep large values in variables and print only the needed findings.',
-                'Output previews keep the beginning and end. Read omitted output with output=<id> and byte offsets. Pass only code (and optionally reset/abandon) for execution. For output, wait or cancel, pass the corresponding real ID and no code.',
-                'On a failed cell, Python variables revert to the previous successful cell. Host calls that already ran are not undone. Inspect their effects before retrying.',
+                'Sandboxed Python with persistent state. On failure variables roll back but host actions persist. Check effects before retrying.',
+                'Preview shows head and tail. Page by output ID and byte offset. Use real IDs without code for output, wait or cancel.',
                 ...(defaultImports.length ? [
                     'Fresh/reset sessions automatically import ' + defaultImports.join(', ') +
                         (defaultImports.includes('pathlib') ? ' and Path from pathlib' : '') + '; do not repeat these imports.',
-                    'Existing pre-upgrade checkpoints retain their original Python environment; reset only if its state can be discarded. On old checked sessions, import and use modules in the same cell, and use fresh variable names or annotations.',
+                    'Older checkpoints retain old imports and helpers. Import and use modules together there, with fresh names or annotations. Reset discards state.',
                     ...(defaultImports.includes('re') && defaultImports.includes('pathlib') ? [
-                        'Fresh/reset Python compatibility helpers (not available in older checkpoints): re_subn(pattern, repl, text, count=0, flags=0) -> (str, int); re_sub(...) -> str (supports callable replacements). Use these instead of unsupported re.subn() or callable re.sub().',
-                        'path_glob(root, pattern) returns sorted Path objects from the mounted filesystem; supports *, ?, ** (no bracket classes). Use instead of unsupported Path.glob()/rglob().',
+                        'Fresh/reset: use re_subn(pattern,repl,text,count=0,flags=0) -> (str,int) or re_sub(...) -> str for callable replacements. Use path_glob(root,pattern) for sorted mounted Paths (*, ?, **, no brackets) instead of Path.glob/rglob.',
                     ] : []),
                 ] : []),
                 ...(visibleRegistry.has('bash_result') ? [
-                    'Use bash_result(command, timeout=...) when a nonzero exit is expected or you need the exact exit code, e.g. grep or tests. Inspect exit_code before treating output as success; None means no known exit code. If task_id is present, collect the detached task with the available background tools. Use bash() if nonzero exit should raise. Both call the same registered bash tool once. For an old checkpoint without bash_result, use bash and catch RuntimeError or reset if safe.',
+                    'For expected failures or exact status use bash_result once. Check exit_code (None unknown), collect task_id via background tools. Legacy fallback: catch bash RuntimeError.',
                 ] : []),
-                'New user input may return a running cell id. Use wait=<id> to collect it without rerunning.',
-                'After a script pauses for that input, use resume=true to continue or abandon=true to discard its remaining steps.',
-                '',
-                'Python helper functions available inside this tool:',
-                `- Call listed helpers as Python functions in the code passed to ${toolName}.`,
-                ...(sessionBacked ? [
-                    '- Pi-backed helpers mirror callable registered Pi tools and follow the session tool settings.',
-                ] : []),
-                `- Example: call ${toolName} with code like \`${helperExample(visibleRegistry)}\`.`,
-                '',
+                'New input: wait on a running cell ID without rerunning. For paused code resume or abandon.',
+                `Python helpers in ${toolName}, e.g. ${helperExample(visibleRegistry)}:`,
                 sessionBacked ? compactHelperStubs(visibleRegistry) : visibleRegistry.renderStubs(),
                 ...(visibleRegistry.has('edit') ? [
-                    'For a targeted replacement, check the current edit signature; when it accepts edits, use edit(path="src/file.ts", edits=[{"oldText": "old text", "newText": "new text"}]). Preserve exact whitespace and use unique matching text.',
+                    'If edit accepts edits, use edit(path, edits=[{"oldText":"unique exact text","newText":"replacement"}]).',
                 ] : []),
                 ...(savedSummary
                     ? [
@@ -429,7 +421,7 @@ export function createPythonExtension(options = {}) {
                 `Use ${toolName} for multi-step tool workflows: loop/filter/aggregate in code and print only the result, instead of issuing many separate tool calls.`,
                 ...(bridge
                     ? [
-                        `Use direct edit/write tools or their available Python helpers for both authored and computed changes. Choose the simplest reliable workflow; both paths use the same tool validation and session permissions.`,
+                        `Edit/write directly or via listed helpers. Same validation and permissions apply.`,
                     ]
                     : []),
                 ...(registry.list().length > 0

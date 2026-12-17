@@ -264,7 +264,7 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "4a36739ebe69a125f13bf77ca125c89ce0e805afd0571532a4e55a1b45a3b3f9",
+    "vendor/pi-code-tool-0.6.2/extension.js": "f2a912c49b48f378a6786f9cd5e9491eda09580f5983becc034a596772ee5bf8",
     "vendor/pi-code-tool-0.6.2/state-codec.js": "8871bfcd41753b85e3cb114d09ce25d8c9d475371b9e8a33d3e24ed1d96edf1b",
     "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
