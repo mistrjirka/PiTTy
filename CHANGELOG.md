@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.8
+
+- Use `agent_send` from the root to reopen a completed child with its saved context. `agent_list` shows saved children after a restart. Explicitly stopped agents stay stopped.
+- Maintained installations now require pi-subagent 0.6.9.
+
 ## 1.3.7
 
 - Shorten Python helper documentation, skill paths and subagent guidance. Keep tool signatures and permissions unchanged.
