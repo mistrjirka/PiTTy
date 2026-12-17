@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.7
+
+- Shorten Python helper documentation, skill paths and subagent guidance. Keep tool signatures and permissions unchanged.
+- For two-model compaction in long chats, reserve up to 12,000 tokens for recent dialogue even when tools exhaust the soft target. Safe cut points can retain less.
+- Show up to 20 compacted user messages with shorter references. Preserve closing corrections and the last visible reply in split turns when available. Resolve older messages across forks.
+- Maintained installations now require pi-one-round-compaction 0.4.10 and pi-subagent 0.6.8.
+
 ## 1.3.6
 
 - Subagents now use the provider and model selected in Settings. If the selection is unavailable, PiTTy reports it instead of silently choosing a similar ID such as Muse Ember Free. This release requires pi-subagent 0.6.7.

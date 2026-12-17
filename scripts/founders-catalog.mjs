@@ -3,13 +3,13 @@ export const FOUNDERS_PACKAGES = [
   {
     id: "subagents", source: "git:github.com/mistrjirka/pi-subagent",
     names: ["@mistrjirka/pi-subagent"], files: ["index.ts"], nodeMajor: 24,
-    minimumVersion: { source: "git:github.com/mistrjirka/pi-subagent", version: "0.6.7" },
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-subagent", version: "0.6.8" },
     replaces: ["npm:@mistrjirka/pi-subagent", "npm:@everyx/pi-subagent", "npm:pi-subagents", "git:github.com/everyx/pi-subagent"],
   },
   {
     id: "compaction", source: "git:github.com/mistrjirka/pi-one-round-compaction",
     names: ["pi-one-round-compaction"], files: ["src/index.ts", "src/method-selection.ts", "src/context-budget.ts"],
-    minimumVersion: { source: "git:github.com/mistrjirka/pi-one-round-compaction", version: "0.4.9" },
+    minimumVersion: { source: "git:github.com/mistrjirka/pi-one-round-compaction", version: "0.4.10" },
     replaces: ["npm:pi-one-round-compaction", "npm:pi-smart-compact"],
   },
   {
