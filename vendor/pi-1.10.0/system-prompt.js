@@ -70,6 +70,24 @@ function renderModel({ id, name, provider }) {
     return `You are powered by the model ${name} (${details}).`;
 }
 /** Build the ordered, independently replaceable sections of the structured system prompt. */
+// Keep upstream visibility, escaping, and reader guidance. Factor out only
+// standard paths. Unknown formats and nonstandard paths stay explicit.
+export function compactSkillIndex(prompt) {
+    const roots = new Map();
+    const lines = prompt.replace(/  <skill>\n    <name>([^<]+)<\/name>\n    <description>([^<]*)<\/description>\n    <location>([^<]+)<\/location>\n  <\/skill>/g,
+        (_, name, description, file) => {
+            const suffix = "/" + name + "/SKILL.md";
+            if (!file.endsWith(suffix) || !file.startsWith("/")) return name + " (" + file + "): " + description;
+            const root = file.slice(0, -suffix.length);
+            if (!roots.has(root)) roots.set(root, "R" + (roots.size + 1));
+            return roots.get(root) + "/" + name + ": " + description;
+        });
+    if (!roots.size) return prompt;
+    const legend = ["Expand R#/name to ROOT/name/SKILL.md before reading:", ...Array.from(roots, ([root, id]) => id + "=" + root)];
+    const compact = lines.replace("<available_skills>", () => ["<available_skills>", ...legend].join("\n"));
+    return compact.length < prompt.length ? compact : prompt;
+}
+
 export function buildSystemPromptSections(input) {
     const options = normalizeBuildSystemPromptOptions(input);
     const { customPrompt, selectedTools, hiddenTools, toolGuidelines, promptGuidelines, appendSystemPrompt, sections: customSections, model, cwd, contextFiles, skills, } = options;
@@ -94,7 +112,7 @@ export function buildSystemPromptSections(input) {
 - Additional docs: ${getDocsPath()}
 - Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
-- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
+- Find the relevant topic in the docs directory, including codemode.md for codemode and non-LLM models.
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
     }
     if (appendSystemPrompt)
@@ -108,7 +126,7 @@ export function buildSystemPromptSections(input) {
     if (skillFileReadTool && skills.length > 0) {
         const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
         if (skillsPrompt)
-            promptSections.skills = skillsPrompt;
+            promptSections.skills = compactSkillIndex(skillsPrompt);
     }
     // Some models (Qwen4) reason far less on agent turns when the prompt does not name them.
     if (model)

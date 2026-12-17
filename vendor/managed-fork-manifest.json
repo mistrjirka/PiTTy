@@ -264,7 +264,7 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "0596ac3e2bd58fd5c8879ffcfde8de9dcceb8406baf161207eab16446fb688a5",
+    "vendor/pi-code-tool-0.6.2/extension.js": "4a36739ebe69a125f13bf77ca125c89ce0e805afd0571532a4e55a1b45a3b3f9",
     "vendor/pi-code-tool-0.6.2/state-codec.js": "8871bfcd41753b85e3cb114d09ce25d8c9d475371b9e8a33d3e24ed1d96edf1b",
     "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
@@ -311,7 +311,7 @@
     "vendor/pi-1.10.0/openai-codex-responses.js": "6bb261e21e9ef58fa80f3ad0d57fe09c7fa36cb84a46445046070ea91c88b67d",
     "vendor/pi-1.10.0/settings.schema.json": "172bd17314908c68866f066df44b1e491bc4d10140afbc3481983827171ebeba",
     "vendor/pi-1.10.0/extension-loader.js": "4a6980c2c4da049286a4fe3ce5a4be85d4794b507fb7508175e2958bb61d577b",
-    "vendor/pi-1.10.0/system-prompt.js": "d0fec59e1a7fbf41e64acb9a25b8f284bc9facc58f79f12a48741b3db0c7df56",
+    "vendor/pi-1.10.0/system-prompt.js": "dfcca0f3fd75f7bed3f2b7a018502650d8c912933bbd790cdd4d375c3cf66787",
     "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
     "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
     "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4"

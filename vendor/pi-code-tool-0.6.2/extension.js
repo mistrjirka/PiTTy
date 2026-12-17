@@ -16,7 +16,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MountDir } from '@pydantic/monty/node';
 import { probeImportableModules } from '../core/capabilities.js';
-import { renderPythonToolRules, ToolRegistry } from '../core/registry.js';
+import { renderPythonToolRules, renderToolStub, ToolRegistry } from '../core/registry.js';
 import { createBuiltinTools } from '../core/builtins.js';
 import { Session } from '../core/session.js';
 import { ToolStore } from '../core/toolstore.js';
@@ -24,6 +24,21 @@ import { createPiBridgeTools, normalizePiToolValue, piBridgeContext } from './br
 import { decodeSessionState, encodeSessionState } from './state-codec.js';
 import { CodeOutput, OUTPUT_PREVIEW_BYTES, readCodeOutput } from './output.js';
 import { CodeCell, readCodeCell } from './execution.js';
+// Reuse the registry signature. Keep the full schema for custom helpers.
+export function compactHelperStubs(registry) {
+    const notes = new Map([
+        ['read', 'Read text or images. Offset is 1-based, limit in lines. Large text may truncate. Images appear as markers with attachments.'],
+        ['write', 'Create parent directories and create or overwrite the file.'],
+        ['edit', 'Match each edit once against the original. Merge overlapping edits.'],
+        ['bash', 'Combined stdout/stderr may truncate. Nonzero raises. Timeout in seconds. background returns task_id, waitFor promotes on substring, hold requires background and a live host.'],
+        ['bash_result', 'Same arguments as bash. Returns output, exit_code, truncated, optional task_id, full_output_path, full_output_error, wall_time_seconds. Timeout, abort and permission errors raise.'],
+    ]);
+    return registry.list().map(tool => {
+        const stub = renderToolStub(tool);
+        if (!notes.has(tool.name)) return stub;
+        return stub.split('\n', 1)[0] + ' ' + notes.get(tool.name);
+    }).join('\n');
+}
 const DEFAULT_TOOL_NAME = 'code';
 const DEFAULT_IMPORTS = ['re', 'json', 'pathlib', 'os', 'math'];
 // Pure sandbox Python: all path operations use the existing read-only mount.
@@ -363,7 +378,7 @@ export function createPythonExtension(options = {}) {
                 ] : []),
                 `- Example: call ${toolName} with code like \`${helperExample(visibleRegistry)}\`.`,
                 '',
-                visibleRegistry.renderStubs(),
+                sessionBacked ? compactHelperStubs(visibleRegistry) : visibleRegistry.renderStubs(),
                 ...(visibleRegistry.has('edit') ? [
                     'For a targeted replacement, check the current edit signature; when it accepts edits, use edit(path="src/file.ts", edits=[{"oldText": "old text", "newText": "new text"}]). Preserve exact whitespace and use unique matching text.',
                 ] : []),
