@@ -11,4 +11,8 @@ PITTY_UPSTREAM_PI_ROOT="$tmp/pi/lib/node_modules/@earendil-works/pi-coding-agent
 PITTY_UPSTREAM_CODE_TOOL_ROOT="$tmp/code/node_modules/pi-code-tool" \
   node scripts/ensure-managed-pi.mjs --install-root "$tmp/runtime"
 PITTY_TEST_MANAGED_RUNTIME="$tmp/runtime/fork-runtime/pi/dist/cli.js" \
-  node_modules/.bin/bun test --conditions=browser test/managed-immediate-steering-rpc.test.ts test/managed-queue-rpc.test.ts test/managed-astra-model.test.ts test/managed-prompt-overhead-rpc.test.ts test/managed-go-quota-rpc.test.ts
+  node_modules/.bin/bun test --conditions=browser test/managed-immediate-steering-rpc.test.ts test/managed-queue-rpc.test.ts test/managed-astra-model.test.ts test/managed-prompt-overhead-rpc.test.ts test/managed-go-quota-rpc.test.ts test/managed-code-checkpoints.test.ts
+
+PITTY_TEST_MANAGED_RUNTIME="$tmp/runtime/fork-runtime/pi/dist/cli.js" \
+PITTY_TEST_CODE_TOOL_EXTENSION="$tmp/runtime/fork-runtime/pi-code-tool/dist/pi/extension.js" \
+  node_modules/.bin/bun test --conditions=browser test/real-code-tool-integration.test.ts -t "opt-in real Python checkpoint"

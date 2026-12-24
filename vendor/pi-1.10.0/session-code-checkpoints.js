@@ -118,6 +118,7 @@ export class SessionCodeCheckpoints {
       const keepHashes=new Set([...byRef].filter(([id])=>!retiredIds.has(id)).map(([,h])=>h));
       const retireHashes=new Set([...byRef].filter(([id,h])=>retiredIds.has(id)&&!keepHashes.has(h)).map(([,h])=>h));
       fsyncSync(fd);
+      syncDirectory(dirname(this.file));
       if(stamp(before)!==stamp(fstatSync(fd,{bigint:true}))||stamp(before)!==stamp(statSync(this.file,{bigint:true}))||existsSync(join(this.dir,".no-retire")))return 0;
       let retired=0;
       for(const hash of retireHashes){

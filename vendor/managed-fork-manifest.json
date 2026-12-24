@@ -320,7 +320,7 @@
     "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
     "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
     "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4",
-    "vendor/pi-1.10.0/session-code-checkpoints.js": "0702a9c42c245ae62ba7f2d96bb34a5efef104dbb7d0521502909219a8de9991"
+    "vendor/pi-1.10.0/session-code-checkpoints.js": "0e391295bfd64090eed004a6ab08ac86b7076041d7de669338b238c605f6aa1d"
   },
   "monty": {
     "version": "1.0.0",
