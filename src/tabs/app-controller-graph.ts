@@ -193,6 +193,7 @@ export function createAppControllerGraph(
 	} = scrollActions;
 	const transcriptControls = createAppTranscriptControls({
 		signals: appSignals,
+		cwd: props.cwd,
 		activeRuntime,
 		revision,
 		setExpandedToolIds,

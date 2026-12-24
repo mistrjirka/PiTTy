@@ -346,10 +346,11 @@ export function createExtensionModelActions(
 			},
 			{
 				id: "model",
-				label: "Model",
+				label: "Summary model",
 				summary: [state.model ?? "extension default", state.scope, modelLane]
 					.filter(Boolean)
 					.join(" · "),
+				detail: "Independent of the active chat model. Used by the next compaction; lane overrides remain separate.",
 			},
 			{
 				id: "thinking",

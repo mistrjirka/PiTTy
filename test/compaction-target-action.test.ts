@@ -75,6 +75,16 @@ test("Compaction settings exposes and saves the selected two-model soft target",
 		expect(JSON.parse(fs.readFileSync(global, "utf8"))).toMatchObject({
 			targetPostCompactTokens: 50_000, model: "provider/model", lanes: { audit: { thinkingLevel: "high" } },
 		});
+		// Explicitly choosing the paid ID must never silently select the free variant.
+		expect(actions.compactionSettingsRows().find(row => row.id === "model")).toMatchObject({
+			label: "Summary model",
+			detail: expect.stringContaining("Independent of the active chat model"),
+		});
+		await actions.applyCompactionModel({ provider: "opencode-go", id: "muse-ember-1.1" });
+		expect(compactionState()?.model).toBe("opencode-go/muse-ember-1.1");
+		expect(JSON.parse(fs.readFileSync(global, "utf8"))).toMatchObject({
+			model: "opencode-go/muse-ember-1.1", targetPostCompactTokens: 50_000, lanes: { audit: { thinkingLevel: "high" } },
+		});
 		setSession(previous => ({ ...previous, compactionMethod: "cache-aware", cacheAwareTargetTokens: 40_000 }));
 		expect(actions.compactionSettingsRows().find(row => row.id === "target")).toMatchObject({
 			label: "Target after compaction", summary: expect.stringContaining("40,000 tokens"),

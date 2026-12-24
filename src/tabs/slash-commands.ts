@@ -6,6 +6,7 @@ import type { ModelChoice } from "../ui/model-selector.tsx";
 import type { CommandChoice } from "../ui/command-suggestions.tsx";
 import { THINKING_LEVELS } from "../ui/thinking-selector.tsx";
 import type { PiRpcClient } from "../rpc/pi-rpc-client.ts";
+import type { CompactionModelState } from "../config/extension-models.ts";
 
 /** Only the typed data used by built-in slash commands, not the entire tab. */
 export type SlashRuntime = ExtensionWidgetState & {
@@ -17,6 +18,7 @@ export type SlashRuntime = ExtensionWidgetState & {
   sessionState?: {
     model?: { provider: string; id: string } | null;
     thinkingLevel?: string;
+    compactionMethod?: "cache-aware" | "extension";
     autoCompactionEnabled?: boolean;
     steeringMode?: string;
     followUpMode?: string;
@@ -52,6 +54,7 @@ export type SlashCommandPorts<T extends SlashRuntime> = {
   rememberThinkingLevel(runtime: T, level?: ThinkingLevel): void;
   applyRememberedThinkingLevel(runtime: T, provider: string, modelId: string): Promise<void>;
   fetchAvailableModels(): Promise<ModelChoice[]>;
+  loadCompactionModelState(): Promise<CompactionModelState>;
   loadCurrentSession(runtime: T): Promise<void>;
   setSkillSelectorOpen(value: boolean): void;
   setAllThinkingExpanded(value: boolean): void;
@@ -232,7 +235,21 @@ export class SlashCommandController<T extends SlashRuntime> {
 					addSystem("Compaction is already running.", "warning");
 					return true;
 				}
-				addSystem("Starting compaction…");
+        if (runtime.sessionState?.compactionMethod === "extension") {
+          try {
+            const config = await this.ports.loadCompactionModelState();
+            const model = config.model ?? "extension default";
+            const audit = config.laneModels.audit ?? model;
+            const execution = config.laneModels.execution ?? model;
+            const summary = audit === execution ? audit : `audit ${audit}, execution ${execution}`;
+            addSystem(`Starting compaction with ${summary} (Settings > Compaction > Summary model, separate from chat).`);
+          } catch (error) {
+            // Let the extension report its own authoritative configuration error.
+            addSystem("Starting compaction; could not read summary model configuration.");
+          }
+        } else {
+          addSystem("Starting compaction…");
+        }
 				await runtime.client.compact(argument || undefined);
 				await refreshState(runtime);
 				return true;

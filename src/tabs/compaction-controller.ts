@@ -12,6 +12,17 @@ import {
 /** Owns per-tab compaction progress and completion. UI only receives a change callback. */
 export class CompactionController {
  private readonly invalidWarnings = new Set<string>();
+ // One-round compaction sends the provider error before cancelling the RPC.
+ // Both its final progress event and its toast can carry the same failure.
+ private readonly oneRoundFailures = new WeakMap<ConversationTabRuntime, string>();
+
+ private retainOneRoundFailure(runtime: ConversationTabRuntime, error: string): void {
+   if (this.oneRoundFailures.get(runtime) === error) return;
+   this.oneRoundFailures.set(runtime, error);
+   runtime.conversation.system(error + (/deprecated|model.*not found|unknown model|model.*unavailable/i.test(error)
+     ? " Change Settings > Compaction > Summary model (independent of the chat model)." : ""), "error");
+   this.notify(runtime);
+ }
  constructor(private readonly notify: (runtime: ConversationTabRuntime) => void,
              private readonly logger: DiagnosticLogger) {}
 
@@ -29,6 +40,7 @@ export class CompactionController {
  handleStart(event: PiEvent, tabRuntime: ConversationTabRuntime): void {
 		if (event.type === "compaction_start") {
 			const usage = tabRuntime.sessionStats?.contextUsage;
+			this.oneRoundFailures.delete(tabRuntime);
 			tabRuntime.compactionAttempt += 1;
 			delete tabRuntime.lastCompactionCompletion;
 			tabRuntime.compactionTelemetry = {
@@ -53,6 +65,12 @@ export class CompactionController {
 
  /** Returns true for consumed compaction statuses; unrelated statuses are routed elsewhere. */
  handleStatus(event: RpcExtensionUIRequest, tabRuntime: ConversationTabRuntime): boolean {
+  // Retain configuration errors too: those can occur before progress begins.
+  if (event.method === "notify" && event.notifyType === "error" &&
+      /^One-round compaction (?:failed|config(?:uration\/prompt)? error):/i.test(event.message)) {
+    this.retainOneRoundFailure(tabRuntime, event.message);
+    return false; // Preserve ordinary toast handling.
+  }
 			if (
 				event.method === "setStatus" &&
 				event.statusKey === SMART_COMPACT_PROGRESS_KEY
@@ -91,6 +109,8 @@ export class CompactionController {
 					progress.phase === "error" ||
 					progress.phase === "aborted"
 				) {
+					if (progress.phase === "error" && progress.error)
+						this.retainOneRoundFailure(tabRuntime, progress.error);
 					delete tabRuntime.oneRoundProgress;
 					this.notify(tabRuntime);
 				} else {

@@ -3,6 +3,7 @@
 import type { ScrollBoxRenderable, TextareaRenderable } from "@opentui/core";
 import { type Accessor, createMemo, type JSX } from "solid-js";
 import type { AppSignals } from "../state/app-signals.ts";
+import { loadCompactionModelState } from "../config/extension-models.ts";
 import type { CompactionCompletion } from "../state/compaction-telemetry.ts";
 import type {
 	OwnedSubagentTargets,
@@ -22,6 +23,7 @@ import { isThinkingLevel, SlashCommandController } from "./slash-commands.ts";
 type SetUpdater<T> = T | ((current: T) => T);
 export interface AppTranscriptControlsPorts {
 	signals: AppSignals;
+	cwd: string;
 	activeRuntime: () => ConversationTabRuntime;
 	revision: Accessor<number>;
 	setExpandedToolIds: (value: SetUpdater<Set<string>>) => void;
@@ -297,6 +299,7 @@ export function createAppTranscriptControls(
 			rememberThinkingLevel,
 			applyRememberedThinkingLevel,
 			fetchAvailableModels: () => ports.fetchAvailableModels(),
+			loadCompactionModelState: () => loadCompactionModelState({ cwd: ports.cwd }),
 			loadCurrentSession,
 			setSkillSelectorOpen,
 			setAllThinkingExpanded,

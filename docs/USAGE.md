@@ -123,7 +123,7 @@ pitty-resume -C /path/to/project
 
 **Claude account** saves the profile used by the next tab or fork and switches the active tab without a restart. The switch needs pi-doppelclaude 0.14.27 or later and runs between turns. Other open tabs keep their account. The first turn after a switch has no prompt cache. The footer reads usage from the active tab's provider query, with a profile-bound fallback for older runtimes. It labels both the 5-hour and weekly windows. `?` means unknown, and failed reads keep the last measurement marked stale with its age. Selecting another account does not relabel the active tab's numbers.
 
-**Subagent models** lists every `@mistrjirka/pi-subagent` profile. Opening a profile shows its Model and Thinking level. In the Two-model extension mode, Compaction also exposes that extension's Model and Thinking settings. Changes apply to the next compaction or spawned child without a restart.
+**Subagent models** lists every `@mistrjirka/pi-subagent` profile. Opening a profile shows its Model and Thinking level. In the Two-model extension mode, Compaction also exposes that extension's Model and Thinking settings. Changes apply to the next compaction or spawned child without a restart. **The Compaction > Summary model is independent of the active chat model**: switching chat models does not change it. Select a replacement there if the configured model is retired; no silent automatic provider or paid-model switch is made by PiTTy.
 
 Compaction thinking is written to the top-level setting and to both the `audit` and `execution` lanes. This matters because the extension pins the audit lane to its own `medium` default, so a top-level-only change never reached it. The row shows the effective value for each lane when they differ.
 

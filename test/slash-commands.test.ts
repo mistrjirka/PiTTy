@@ -47,6 +47,14 @@ function fixture() {
     rememberThinkingLevel(_runtime, level) { calls.push("remember:" + (level ?? "")); },
     async applyRememberedThinkingLevel(_runtime, provider, model) { calls.push("apply:" + provider + "/" + model); },
     async fetchAvailableModels() { return [{ provider: "test", id: "first" }, { provider: "other", id: "second" }]; },
+    async loadCompactionModelState() {
+      return {
+        model: "test/old-summary", scope: "global", thinkingScope: "global",
+        targetScope: "default", targetPostCompactTokens: 40_000,
+        laneModels: { audit: undefined, execution: undefined },
+        effectiveThinking: { audit: "medium", execution: "low" },
+      };
+    },
     async loadCurrentSession() { calls.push("load"); },
     setSkillSelectorOpen(value) { calls.push("skills:" + value); },
     setAllThinkingExpanded(value) { thinkingExpanded = value; calls.push("thoughts:" + value); },
@@ -107,6 +115,30 @@ describe("typed built-in slash command controller", () => {
     await f.controller.handle("/new", f.runtime);
     await f.controller.handle("/name New session", f.runtime);
     expect(f.calls).toEqual(["compact:keep task context", "refresh", "new", "load", "name:New session", "refresh"]);
+  });
+
+  test("changing chat model leaves the explicit compaction model visible and untouched", async () => {
+    const f = fixture();
+    f.runtime.sessionState!.compactionMethod = "extension";
+    await f.controller.handle("/model other/second", f.runtime);
+    f.runtime.sessionState!.model = { provider: "other", id: "second" };
+    await f.controller.handle("/compact", f.runtime);
+    expect(f.notices.at(-1)?.message).toContain("test/old-summary");
+    expect(f.notices.at(-1)?.message).toContain("separate from chat");
+    expect(f.calls).toEqual(["remember:", "model:other/second", "apply:other/second", "refresh", "compact:", "refresh"]);
+  });
+
+  test("reports both effective summary lanes, without changing either or the chat model", async () => {
+    const f = fixture();
+    f.runtime.sessionState!.compactionMethod = "extension";
+    const original = f.ports.loadCompactionModelState;
+    f.ports.loadCompactionModelState = async () => ({
+      ...await original(),
+      laneModels: { audit: "test/auditor", execution: "other/summarizer" },
+    });
+    await f.controller.handle("/compact", f.runtime);
+    expect(f.notices.at(-1)?.message).toContain("audit test/auditor, execution other/summarizer");
+    expect(f.calls).toEqual(["compact:", "refresh"]);
   });
 
   test("new-session cleanup preserves widgets received before the command acknowledgement", async () => {
