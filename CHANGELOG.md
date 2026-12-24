@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.10
+
+- Session selection shows the last model, selected model after a switch, recent activity and short session ID without reading entire multi-gigabyte transcripts. The managed loader reuses checked byte-range indexes for large inline checkpoints.
+- Compaction shows its independently configured summary models and preserves provider failures in the originating tab instead of hiding them behind a generic cancellation.
+- On Linux, opt in with `PITTY_CODE_CHECKPOINT_SIDECARS=1` before starting a new session to store large Python checkpoints beside the session and retire obsolete blobs only after durable compaction. Retained branches, labeled history, and pending or paused cells are protected. Existing inline sessions are not migrated automatically.
+- A copy-only offline tool can identify and retire obsolete inline checkpoints from older indexed sessions; transcript text remains unchanged.
+
 ## 1.3.9
 
 - OpenCode Go can warn the active model at 10% remaining and resume interrupted work after the five-hour quota resets. The warning includes the local reset time and recommends a checkpoint and a handoff to teammates.
