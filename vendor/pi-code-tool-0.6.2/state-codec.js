@@ -15,6 +15,8 @@ export function encodeSessionState(json) {
 }
 /** Accept both historical plain JSON and new compressed snapshots. */
 export function decodeSessionState(value) {
+    if (value.startsWith('pi-code-tool:pruned-v1:'))
+        throw new Error('This Python restore point was retired after compaction. Earlier messages remain available. Use reset=true to start a new Python state explicitly.');
     if (!value.startsWith(GZIP_MARKER))
         return value;
     const bytes = Buffer.from(value.slice(GZIP_MARKER.length), "base64");

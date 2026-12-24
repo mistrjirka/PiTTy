@@ -264,3 +264,34 @@ Install `pi install npm:pi-bg-bash` to enable the optional background shell tool
 ### Pasting images
 
 With the main prompt focused, copy an image or screenshot and press `Ctrl+V`. PiTTy inserts an image reference; Enter submits the original image as a native Pi attachment. Delete the reference to remove it. Attachments are held in memory for the current PiTTy process and follow the draft or queued message. Use an image-capable model. Clipboard images are limited to 16 MiB each and 32 MiB per message. Ordinary terminal text paste continues to work; standard SSH sessions do not expose the client image clipboard to the remote PiTTy process.
+
+### Inspecting or retiring old Python checkpoints (offline)
+
+Code-tool checkpoints contain the full interpreter heap. They are separate from
+the text of the conversation, but older logs store them inline. If a session is
+large, the managed byte-range index identifies its large checkpoint fields without
+loading their contents. From the repository:
+
+```sh
+node scripts/prune-code-checkpoints.mjs /path/to/session.jsonl
+```
+
+This is a dry run. The planner respects the last successful compaction on **each**
+leaf branch, retains every checkpoint within its retained suffix and the one
+immediately before it, and conservatively preserves paused/running/unknown
+checkpoints. An uncompacted branch retains all its checkpoints. Missing or
+inconsistent index/graph information is not a reason to delete anything.
+
+To validate a separate compacted copy, optionally pass
+`--output /path/to/new-session.jsonl`. The output must not exist; the tool checks
+the source file generation, copies all non-retired bytes, and never modifies or
+replaces the input. Stop the session before choosing to use a pruned copy.
+The old history remains readable, but the retired Python restore points are
+intentionally unavailable. Returning to one of them will explicitly require a
+Python reset, rather than silently using an incorrect checkpoint.
+
+This utility is not an automatic deletion policy. A follow-up should move new
+checkpoints into separately stored immutable compressed blobs; prune those only
+after successful durable compaction, with branch/fork and same-session
+concurrency protection. Don't repeatedly rewrite an open multi-gigabyte JSONL
+file, or remove old snapshots before a new checkpoint is durable.
