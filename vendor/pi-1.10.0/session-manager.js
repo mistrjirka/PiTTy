@@ -10,7 +10,7 @@ import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.js";
 import { createBranchSummaryMessage, createCompactionSummaryMessage, createCustomMessage, } from "./messages.js";
 import { loadIndexedEntries, recordIndex, trackAppendedState, deferAppendedSessionState, deferredStateForDetails, largeDetailsStateRange, parseDeferredSessionEntry, } from "./session-lazy-state.js";
 import { combineUsage } from "./usage-totals.js";
-import { STORAGE as CODE_STORAGE, MARKER as CODE_STATE_MARKER, SessionCodeCheckpoints, sidecarOptIn, entryState, copyCheckpointSidecars, canonicalSessionPath } from "./session-code-checkpoints.js";
+import { STORAGE as CODE_STORAGE, MARKER as CODE_STATE_MARKER, SessionCodeCheckpoints, sidecarsAvailable, entryState, copyCheckpointSidecars, canonicalSessionPath } from "./session-code-checkpoints.js";
 export const CURRENT_SESSION_VERSION = 3;
 function createSessionId() {
     return uuidv7();
@@ -769,6 +769,7 @@ export class SessionManager {
                 }
                 this.newSession();
                 this.sessionFile = explicitPath;
+                this._initializeNewCodeCheckpoints();
                 this._rewriteFile();
                 this.flushed = true;
                 return;
@@ -798,7 +799,6 @@ export class SessionManager {
             timestamp,
             cwd: this.cwd,
             parentSession: options?.parentSession,
-            ...(this.persist && sidecarOptIn() ? { codeCheckpointStorage: CODE_STORAGE } : {}),
         };
         this.fileEntries = [header];
         this.byId.clear();
@@ -996,6 +996,23 @@ export class SessionManager {
     _hasConversation() {
         return this.fileEntries.some((e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"));
     }
+    _initializeNewCodeCheckpoints() {
+        const header = this.getHeader();
+        if (!header || !this.sessionFile || !this.persist)
+            return;
+        if (header.codeCheckpointStorage === CODE_STORAGE) {
+            this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
+            return;
+        }
+        // New logs only. A resumed legacy log never calls this path.
+        if (sidecarsAvailable(this.sessionFile)) {
+            const store = new SessionCodeCheckpoints(this.sessionFile, true);
+            if (store.fd !== undefined) {
+                this.codeCheckpoints = store;
+                header.codeCheckpointStorage = CODE_STORAGE;
+            }
+        }
+    }
     _persist(entry) {
         if (!this.persist || !this.sessionFile)
             return;
@@ -1003,8 +1020,7 @@ export class SessionManager {
             if (!this._hasConversation())
                 return;
             mkdirSync(dirname(this.sessionFile), { recursive: true });
-            if (this.getHeader()?.codeCheckpointStorage === CODE_STORAGE)
-                this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
+            this._initializeNewCodeCheckpoints();
             const fd = openSync(this.sessionFile, "wx");
             try {
                 for (const e of this.fileEntries) {
@@ -1035,7 +1051,7 @@ export class SessionManager {
         const details = entryState(entry);
         let originalState;
         try {
-            // New opted-in sessions use immutable sidecars. Do not collect
+            // New supported sessions use immutable sidecars. Do not collect
             // existing inline logs. Snapshot must be durable before its marker.
             if (details && this.persist && this.sessionFile &&
                 this.getHeader()?.codeCheckpointStorage === CODE_STORAGE &&

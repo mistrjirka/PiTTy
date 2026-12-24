@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.11
+
+- New persisted conversations on supported Linux filesystems automatically use separate Python checkpoints and retire obsolete ones after durable compaction. No environment variable or setup is needed. Old inline sessions remain unchanged; unsupported filesystems or missing util-linux flock fall back to inline storage.
+
 ## 1.3.10
 
 - Session selection shows the last model, selected model after a switch, recent activity and short session ID without reading entire multi-gigabyte transcripts. The managed loader reuses checked byte-range indexes for large inline checkpoints.

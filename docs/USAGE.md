@@ -290,17 +290,16 @@ The old history remains readable, but the retired Python restore points are
 intentionally unavailable. Returning to one of them will explicitly require a
 Python reset, rather than silently using an incorrect checkpoint.
 
-This utility is not an automatic deletion policy. A follow-up should move new
-checkpoints into separately stored immutable compressed blobs; prune those only
-after successful durable compaction, with branch/fork and same-session
-concurrency protection. Don't repeatedly rewrite an open multi-gigabyte JSONL
-file, or remove old snapshots before a new checkpoint is durable.
+This utility is for older inline sessions only. Current checkpoint storage
+uses separate immutable files, retired after successful durable compaction.
+Don't rewrite an open multi-gigabyte JSONL file or remove snapshots before a
+new checkpoint is durable.
 
-### Optional compactable Python checkpoints for new sessions (Linux)
+### Compactable Python checkpoints for new sessions (Linux)
 
-Launch with `PITTY_CODE_CHECKPOINT_SIDECARS=1 pitty` and start a **new**
-persisted conversation. The default remains inline checkpoints; existing
-session files are never migrated automatically. Large (`>=16 KiB`) encoded
+No setup is needed. New persisted conversations on supported local Linux
+filesystems with util-linux `flock` available automatically use this storage.
+Existing session files are never migrated automatically. Large (`>=16 KiB`) encoded
 Python states now live in `SESSION.jsonl.code-state/` as immutable hashed files,
 while the JSONL retains small content references and all transcript entries.
 Native Pi forks copy or hard-link referenced files into their own directory;
@@ -319,9 +318,9 @@ Python restore points may no longer be recoverable.
 Deletion requires a supported local Linux filesystem and a per-session
 exclusive util-linux `flock` lease. Opening the same sidecar session in another
 managed process is refused; **different sessions in one project are independent**.
-Do not open an opted-in session in an older/unmanaged writer that does not
+Do not open a sidecar-backed session in an older/unmanaged writer that does not
 respect its lease. Unknown filesystem or failed proof of ownership prevents
 automatic retirement; the log is revalidated and synced before every prune.
 If the persisted log is larger than 128 MiB, malformed, or differs from the
-in-memory tree, the automatic prune is skipped. On unsupported platforms,
-continue using standard inline checkpoints for new conversations.
+in-memory tree, the automatic prune is skipped. On unsupported platforms
+or when util-linux flock is unavailable, new conversations automatically use inline checkpoints.

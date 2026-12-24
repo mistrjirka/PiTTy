@@ -133,7 +133,7 @@ async function fixture(options: {
       PITTY_CODE_FIXTURE_DIR: directory, PITTY_CODE_FIXTURE_CODE: code,
       PITTY_CODE_FIXTURE_SCRIPTED: options.scripted ? "1" : "0",
       PITTY_CODE_FIXTURE_BLOCK_EDIT: options.blockEdit ? "1" : "0",
-      PITTY_CODE_CHECKPOINT_SIDECARS: options.sidecars ? "1" : "0",
+      ...(options.sidecars ? {} : { PITTY_CODE_CHECKPOINT_SIDECARS: "0" }),
       PITTY_DISABLE_FORK_CODE_TOOL: "1", XDG_STATE_HOME: path.join(directory, "state"),
     },
     requestTimeoutMs: 15_000,
@@ -832,7 +832,7 @@ codeTest("real Python failed legacy reconstruction preserves state and ordinary 
 }, 45_000);
 
 
-codeTest("opt-in real Python checkpoint survives compaction, restart, unchanged marker and native fork", async () => {
+codeTest("default real Python checkpoint survives compaction, restart, unchanged marker and native fork", async () => {
   const f = await fixture({ scripted: true, persistent: true, sidecars: true });
   const sessionFile = path.join(f.directory, "session.jsonl");
   const marker = "pi-code-tool:sidecar-v1:";

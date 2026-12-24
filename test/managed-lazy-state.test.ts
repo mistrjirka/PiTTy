@@ -51,6 +51,8 @@ managedTest("16 KiB snapshots stay on disk, restore exact Unicode state, and sur
 
 managedTest("newly persisted medium snapshots are deferred; tiny states remain inline", async () => {
 	const folder = mkdtempSync(join(tmpdir(), "pitty-lazy-append-"));
+	const old = process.env.PITTY_CODE_CHECKPOINT_SIDECARS;
+	process.env.PITTY_CODE_CHECKPOINT_SIDECARS = "0"; // specifically test legacy inline storage
 	try {
 		const { SessionManager, deferredStateForDetails } = await modules();
 		const session = SessionManager.create(folder, folder);
@@ -65,7 +67,11 @@ managedTest("newly persisted medium snapshots are deferred; tiny states remain i
 		const reopened = SessionManager.open(session.getSessionFile());
 		expect(reopened.getEntries()[1].message.details.state).toBe(state);
 		expect(reopened.getEntries()[2].message.details.state).toBe("small");
-	} finally { rmSync(folder, { recursive: true, force: true }); }
+	} finally {
+		if(old === undefined) delete process.env.PITTY_CODE_CHECKPOINT_SIDECARS;
+		else process.env.PITTY_CODE_CHECKPOINT_SIDECARS = old;
+		rmSync(folder, { recursive: true, force: true });
+	}
 });
 
 managedTest("indexed opens preserve Unicode, refresh appends and reject corrupt or stale offsets", async () => {

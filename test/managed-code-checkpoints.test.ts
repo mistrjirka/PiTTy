@@ -21,7 +21,7 @@ async function fixture(fn:(SessionManager:any, folder:string)=>Promise<void>|voi
   // Test on the workspace filesystem if /tmp is not a supported local type.
   const folder=mkdtempSync(join(tmpdir(),"pitty-code-sidecar-"));
   const old=process.env.PITTY_CODE_CHECKPOINT_SIDECARS;
-  process.env.PITTY_CODE_CHECKPOINT_SIDECARS="1";
+  delete process.env.PITTY_CODE_CHECKPOINT_SIDECARS;
   try{
     if(!new Set([0xef53,0x9123683e,0x58465342,0x01021994,0x794c7630]).has(statfsSync(folder).type>>>0))
       throw Error("Tests need a supported local filesystem");
@@ -126,4 +126,28 @@ managedTest("old inline logs stay inline; unexpected external write prevents aut
     session.appendCompaction("summary",cut,100);
     expect(session.readCodeCheckpoint(a.details.state)).toBe(state("a"));
   }finally{legacy.closeCodeCheckpointStore();session.closeCodeCheckpointStore();}
+}));
+
+
+managedTest("a new Linux session defaults to sidecars and missing flock falls back to inline",async()=>fixture((SessionManager,folder)=>{
+  const session=SessionManager.create(folder,folder);
+  try {
+    expect(existsSync(session.getSessionFile())).toBe(false);
+    expect(existsSync(session.getSessionFile()+".code-state")).toBe(false);
+    session.appendMessage({role:"user",content:"start",timestamp:1});
+    expect(JSON.parse(readFileSync(session.getSessionFile(),"utf8").split("\n")[0]!).codeCheckpointStorage).toBe("sidecar-v1");
+  } finally {session.closeCodeCheckpointStore();}
+  const empty=join(folder,"explicit-empty.jsonl");
+  writeFileSync(empty,"");
+  const explicit=SessionManager.open(empty);
+  try{
+    explicit.appendMessage({role:"user",content:"start",timestamp:1});
+    const message=result(state("explicit"),"explicit");
+    explicit.appendMessage(message);
+    expect(explicit.readCodeCheckpoint(message.details.state)).toBe(state("explicit"));
+  }finally{explicit.closeCodeCheckpointStore();}
+  const script=`import fs from 'node:fs'; import {SessionManager} from ${JSON.stringify(managerModule())};const s=SessionManager.create(process.argv[1],process.argv[1]);s.appendMessage({role:"user",content:"start",timestamp:1});s.appendMessage({role:"toolResult",toolName:"code",toolCallId:"a",content:[{type:"text",text:"a"}],details:{state:"x".repeat(20000),status:"ok"},timestamp:2});const p=s.getSessionFile(); if(fs.existsSync(p+".code-state")||JSON.parse(fs.readFileSync(p,"utf8").split("\\n")[0]).codeCheckpointStorage||!fs.readFileSync(p,"utf8").includes("x".repeat(100)))process.exitCode=2`;
+  const node=spawnSync("node",["-p","process.execPath"],{encoding:"utf8"}).stdout.trim();
+  const child=spawnSync(node,["--input-type=module","-e",script,folder],{env:{...process.env,PATH:join(folder,"no-flock")},encoding:"utf8"});
+  expect(child.status,child.stderr).toBe(0);
 }));

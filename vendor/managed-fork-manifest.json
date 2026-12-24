@@ -284,7 +284,7 @@
     "vendor/pi-code-tool-0.6.2/legacy.js": "e4d82888e5bf1a5b66aa7731027cfdac50f5f80c8b935033dff5a00d1e13013b",
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
     "vendor/pi-code-tool-0.6.2/execution.js": "6944a6b5fc9ceb7695ddcbd2f88cb685bec0f2bba24d0e2574f2931d05703cb4",
-    "vendor/pi-1.10.0/session-manager.js": "a157aa44ff18cf78b54e2dde28f6b345eb38a6f9e4aa40b1701d74c3a54c278b",
+    "vendor/pi-1.10.0/session-manager.js": "8c5c9ae589c5e82798dde325c82a2de65778906b47cea37ee61e87631dd14064",
     "vendor/pi-1.10.0/session-lazy-state.js": "147ec84aaf7a20764d6df7be29c64daafc2ad3c538416dc36268ae2a388b2930",
     "vendor/pi-1.10.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
     "vendor/pi-1.10.0/agent-session.js": "724ca471fd796344cb0644f80a4e47bd0f28345124709b901cf4b37e76d9d989",
@@ -320,7 +320,7 @@
     "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
     "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
     "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4",
-    "vendor/pi-1.10.0/session-code-checkpoints.js": "0e391295bfd64090eed004a6ab08ac86b7076041d7de669338b238c605f6aa1d"
+    "vendor/pi-1.10.0/session-code-checkpoints.js": "685c18a1274f023cd10b6c58127e54fd21de81ce2e99dc2b9b8e632881e8942b"
   },
   "monty": {
     "version": "1.0.0",

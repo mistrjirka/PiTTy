@@ -1,4 +1,4 @@
-/** Opt-in immutable per-session code checkpoints. Old inline JSONL is untouched.
+/** Immutable per-session code checkpoints. Old inline JSONL is untouched.
  * Sidecars never point outside their owning log and no global blob GC is performed.
  */
 import { createHash, randomUUID } from "node:crypto";
@@ -35,8 +35,13 @@ function supported(dir) {
     return new Set([0xef53,0x9123683e,0x58465342,0x01021994,0x794c7630]).has(statfsSync(dir).type>>>0);
   }catch{return false;}
 }
-export function sidecarOptIn() {
-  return process.env.PITTY_CODE_CHECKPOINT_SIDECARS==="1" && process.platform==="linux";
+export function sidecarsAvailable(path) {
+  // Select automatically at first persistence, where the actual log's parent
+  // directory exists (including an explicitly chosen session file).
+  // Keep the historical =0 escape hatch for inline-only compatibility tests.
+  if(process.env.PITTY_CODE_CHECKPOINT_SIDECARS==="0" || !supported(dirname(path)))return false;
+  const result=spawnSync("flock",["--version"],{stdio:"ignore",timeout:3000});
+  return result.status===0 && !result.error;
 }
 function runFlock(fd) {
   // Child fd 3 duplicates the parent's open file description. The kernel
@@ -46,7 +51,7 @@ function runFlock(fd) {
   return result.status===0 && !result.error;
 }
 export class SessionCodeCheckpoints {
-  constructor(file) {
+  constructor(file, allowInlineFallback=false) {
     this.file=canonicalSessionPath(file);
     this.dir=dirFor(file);
     this.fd=undefined;
@@ -57,7 +62,10 @@ export class SessionCodeCheckpoints {
     if(!supported(this.dir)){this.disable();return;}
     const fd=openSync(join(this.dir,".lease"),constants.O_CREAT|constants.O_RDWR|constants.O_NOFOLLOW,0o600);
     try {
-      if(!runFlock(fd))throw Error("Unable to establish exclusive code-checkpoint lease; install util-linux flock or disable sidecars for a new session.");
+      if(!runFlock(fd)){
+        if(allowInlineFallback){this.disable();return;}
+        throw Error("Unable to establish exclusive code-checkpoint lease; install util-linux flock to open this session.");
+      }
       this.fd=fd;
       this.retirementEnabled=!existsSync(join(this.dir,".no-retire"));
     }finally{if(this.fd!==fd)closeSync(fd);}
