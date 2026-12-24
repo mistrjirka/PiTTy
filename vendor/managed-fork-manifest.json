@@ -190,6 +190,11 @@
         "source": "vendor/pi-1.10.0/settings.schema.json",
         "target": "schemas/settings.schema.json",
         "originalSha256": "09acfac16ad770e47cb2cfe907c555499a48df77ca7db25b934f5a86784d874e"
+      },
+      {
+        "source": "vendor/pi-1.10.0/remote-catalog-provider.js",
+        "target": "dist/core/remote-catalog-provider.js",
+        "originalSha256": "9d42a0d994705e45f85af314069a73ce645b588a691c13a9c1774e42dd2e781a"
       }
     ],
     "queueProtocolVersion": 1,
@@ -320,7 +325,8 @@
     "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
     "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
     "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4",
-    "vendor/pi-1.10.0/session-code-checkpoints.js": "685c18a1274f023cd10b6c58127e54fd21de81ce2e99dc2b9b8e632881e8942b"
+    "vendor/pi-1.10.0/session-code-checkpoints.js": "685c18a1274f023cd10b6c58127e54fd21de81ce2e99dc2b9b8e632881e8942b",
+    "vendor/pi-1.10.0/remote-catalog-provider.js": "a9c36bc73a7283f08ad74b2697c3deb58506c94831e19c112eb4b3658c2ee93e"
   },
   "monty": {
     "version": "1.0.0",

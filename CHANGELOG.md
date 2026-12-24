@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.12
+
+- OpenCode Go and OpenCode model selectors now use the latest validated remote catalog to determine which built-in chat models are selectable. Retired aliases no longer reappear from bundled model metadata after refresh. Offline fallback and explicit historical model lookup remain available; no model is silently substituted.
+
 ## 1.3.11
 
 - New persisted conversations on supported Linux filesystems automatically use separate Python checkpoints and retire obsolete ones after durable compaction. No environment variable or setup is needed. Old inline sessions remain unchanged; unsupported filesystems or missing util-linux flock fall back to inline storage.
