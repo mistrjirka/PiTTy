@@ -97,6 +97,7 @@ describe("parseOpencodeUsageResponse", () => {
 			604_800,
 			2_592_000,
 		]);
+		expect(usage?.windows[0]?.rateLimited).toBe(false);
 		expect(usage?.windows[0]?.resetAt).toBe(Date.parse("2026-09-14T01:31:01.540Z") / 1000);
 	});
 
@@ -145,6 +146,7 @@ describe("parseOpencodeUsageResponse", () => {
 			},
 		});
 		expect(usage?.windows.map((window) => window.windowSeconds)).toEqual([2_592_000]);
+		expect(usage?.windows[0]?.rateLimited).toBe(true);
 	});
 
 	test("rejects empty or non-object bodies", () => {

@@ -195,6 +195,16 @@ With the adapter, the sidebar shows `MCP <connected>/<enabled> connected` and ho
 
 PiTTy checks GitHub Releases asynchronously at startup; set `PITTY_NO_UPDATE_CHECK=1` to disable it. Use `pitty upgrade --check` to inspect the available version, or `pitty upgrade --version <version>` for an explicit target. Upgrades require the selected archive's SHA-256 entry in `SHA256SUMS`, stage replacement in a sibling `.pending` directory, activate on the next normal start, and roll back if activation validation fails.
 
+## OpenCode Go five-hour quota
+
+When an `opencode-go` model has 10% or less left, PiTTy advises it once per window to checkpoint, record live jobs and tell collaborators when it expects to return. The warning includes the local reset time. The agent can keep working. PiTTy never posts on its behalf.
+
+PiTTy checks Go usage on active requests at most once per minute, so a large request can exhaust the allowance before a warning. After a quota error and Pi's own retries, PiTTy checks the Go usage endpoint again. Only a confirmed five-hour block schedules a wake. It checks again five seconds after reset and retries up to three times at 30-second intervals if the reading is unavailable, the quota remains blocked or the agent is busy.
+
+Keep the tab open with the same Go model. New work, model changes, session changes or cancellation clear the wake. A weekly or monthly block prevents it. The continuation asks the agent to check deadlines, handoffs and live jobs before resuming. PiTTy does not replay commands or extend deadlines.
+
+Use `/go-resume status` to check the timer. `/go-resume off` cancels it and disables warnings and recovery for the tab. `/go-resume on` enables them for future requests. This requires the managed Pi runtime and a stored OpenCode Go key in the Pi agent directory.
+
 ## Subagent ordering
 
 Active and queued subagents are grouped first. Within each group, launch/index order remains stable; activity updates do not reorder peers.

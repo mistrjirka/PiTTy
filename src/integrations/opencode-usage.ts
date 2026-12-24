@@ -9,6 +9,7 @@ import { defaultAuthPath } from "./codex-usage.ts";
  * pace, and runout helpers are reused instead of duplicating that logic.
  */
 export type OpencodeUsageWindow = {
+	rateLimited?: boolean;
 	windowSeconds: number;
 	usedPercent: number;
 	resetAfterSeconds: number;
@@ -55,7 +56,6 @@ function parseWindow(
 	const status = source.status;
 	const usedPercent = source.percent;
 	const resetsAt = source.resetsAt;
-	// Validate status as a payload-contract gate; it is not stored in the window state.
 	if (
 		(status !== "ok" && status !== "rate-limited") ||
 		typeof usedPercent !== "number" ||
@@ -70,6 +70,7 @@ function parseWindow(
 	const resetAt = resetAtMs / 1000;
 	return {
 		windowSeconds: definition.windowSeconds,
+		rateLimited: status === "rate-limited",
 		usedPercent,
 		resetAfterSeconds: Math.max(0, Math.ceil(resetAt - Date.now() / 1000)),
 		resetAt,

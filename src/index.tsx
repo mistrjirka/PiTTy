@@ -23,6 +23,7 @@ import { bootstrapManagedPi } from "./managed-pi-bootstrap.ts";
 import {
 	resolveBundledBackgroundInputPromotionPath,
 	resolveBundledBackgroundObserverPath,
+	resolveBundledGoQuotaPath,
 	resolveBundledMcpObserverPath,
 	resolveBundledPiExtensionPath,
 } from "./runtime-paths.ts";
@@ -78,6 +79,8 @@ const piArgs: string[] = [
 	),
 	"--extension",
 	resolveBundledBackgroundInputPromotionPath(process.env.PITTY_APP_ROOT, import.meta.dir),
+	"--extension",
+	resolveBundledGoQuotaPath(process.env.PITTY_APP_ROOT, import.meta.dir),
 ];
 if (parsed.values.continue) piArgs.push("--continue");
 if (typeof parsed.values.session === "string")
