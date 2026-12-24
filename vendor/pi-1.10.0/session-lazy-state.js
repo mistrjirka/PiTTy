@@ -170,3 +170,135 @@ export function parseDeferredSessionEntry(line, filePath, byteOffset) {
     installDeferredStateGetter(typedDetails, reference);
     return parsed;
 }
+
+// A disposable index contains byte ranges only. The session remains authoritative.
+// Validate an exact file generation before and after the positional reads. Never
+// extrapolate old ranges to a file changed by another writer.
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { getAgentDir } from "../config.js";
+
+const indexes = new WeakMap();
+const minimumFile = 16 * 1024 * 1024;
+const hash = text => createHash("sha256").update(text).digest("hex");
+function indexPath(path) {
+    return join(getAgentDir(), "cache", "pitty-session-v1", hash(path) + ".json");
+}
+function generation(stat) {
+    return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+}
+function saveIndex(index) {
+    const { path, stamp, ranges } = index;
+    const dest = indexPath(path);
+    const tmp = dest + "." + randomUUID();
+    try {
+        const payload = JSON.stringify([stamp, ranges]);
+        if (payload.length > 4 * 1024 * 1024) return;
+        mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
+        writeFileSync(tmp, hash(payload) + "\n" + payload, { flag: "wx", mode: 0o600 });
+        renameSync(tmp, dest);
+    } catch {
+        try { unlinkSync(tmp); } catch {}
+    }
+}
+
+function reference(entry) {
+    return deferredStateForDetails(toolResultFromEntry(entry)?.details);
+}
+
+export function recordIndex(path, entries, before) {
+    if (before.size < minimumFile) return;
+    try {
+        const stamp = generation(before);
+        if (stamp !== generation(statSync(path, { bigint: true }))) return;
+        const ranges = [];
+        for (const entry of entries) {
+            const ref = reference(entry);
+            if (ref) ranges.push([ref.offset, ref.length]);
+        }
+        if (!ranges.length) return;
+        const index = { path, stamp, ranges };
+        indexes.set(entries, index);
+        saveIndex(index);
+    } catch { /* An index failure must never affect session loading. */ }
+}
+
+export function trackAppendedState(path, entries, before, entry, appended) {
+    const index = indexes.get(entries);
+    if (!index || !before || index.path !== path) return;
+    try {
+        if (generation(before) !== index.stamp) {
+            indexes.delete(entries);
+            return;
+        }
+        const after = statSync(path, { bigint: true });
+        if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size + BigInt(appended)) return;
+        const ref = reference(entry);
+        if (ref && ref.path === path && ref.offset >= Number(before.size) && ref.offset + ref.length <= Number(after.size))
+            index.ranges.push([ref.offset, ref.length]);
+        index.stamp = generation(after);
+        if (!index.timer) {
+            index.timer = setTimeout(() => {
+                index.timer = undefined;
+                saveIndex(index);
+            }, 250);
+            index.timer.unref();
+        }
+    } catch { indexes.delete(entries); }
+}
+
+export function loadIndexedEntries(path, fd, before) {
+    if (before.size < minimumFile) return;
+    try {
+        const dest = indexPath(path);
+        if (statSync(dest).size > 4 * 1024 * 1024 + 65) return;
+        const data = readFileSync(dest, "utf8");
+        const payload = data.slice(65);
+        if (hash(payload) !== data.slice(0, 64)) return;
+        const [stamp, ranges] = JSON.parse(payload);
+        if (generation(before) !== stamp || !Array.isArray(ranges) || !ranges.length) return;
+        const size = Number(before.size);
+        const entries = [];
+        let offset = 0, prefix = "", pending;
+        // Keep the opening and closing quotes, skipping only the string body.
+        // Each read contains the suffix of one state row and the prefix of the next.
+        for (let i = 0; i <= ranges.length; i++) {
+            const last = i === ranges.length;
+            const [start, length] = last ? [size, 0] : ranges[i];
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) ||
+                start < offset || (!last && (length < 2 || start + length > size))) return;
+            const bytes = start - offset + (last ? 0 : 1);
+            if (bytes > 32 * 1024 * 1024) return;
+            const buf = Buffer.allocUnsafe(bytes);
+            let n = 0;
+            while (n < bytes) {
+                const count = readSync(fd, buf, n, bytes - n, offset + n);
+                if (!count) return;
+                n += count;
+            }
+            if ((pending && buf[0] !== 34) || (!last && buf[bytes - 1] !== 34)) return;
+            const lines = buf.toString("utf8").split("\n");
+            if (pending) {
+                if (lines.length < 2) return;
+                const entry = JSON.parse(prefix + lines.shift());
+                const details = toolResultFromEntry(entry)?.details;
+                if (details?.state !== "") return;
+                installDeferredStateGetter(details, pending);
+                entries.push(entry);
+            }
+            prefix = lines.pop();
+            for (const line of lines) if (line.trim()) entries.push(JSON.parse(line));
+            if (last) {
+                if (prefix !== "") return;
+            } else {
+                pending = { path, offset: start, length };
+                offset = start + length - 1;
+            }
+        }
+        if (entries[0]?.type !== "session" || typeof entries[0].id !== "string" ||
+            generation(statSync(path, { bigint: true })) !== stamp) return;
+        indexes.set(entries, { path, stamp, ranges });
+        return entries;
+    } catch { /* Miss, torn cache or unsupported layout. Fall back to the full parser. */ }
+}

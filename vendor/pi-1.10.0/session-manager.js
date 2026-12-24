@@ -1,6 +1,6 @@
 import { getCurrentSystemMessage, uuidv7, } from "@earendil-works/pi-ai";
 import { randomUUID } from "crypto";
-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, } from "fs";
+import { fstatSync, appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, } from "fs";
 import { readdir, stat } from "fs/promises";
 import { basename, dirname, join } from "path";
 import { createInterface } from "readline";
@@ -8,7 +8,7 @@ import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.js";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.js";
 import { createBranchSummaryMessage, createCompactionSummaryMessage, createCustomMessage, } from "./messages.js";
-import { deferAppendedSessionState, deferredStateForDetails, largeDetailsStateRange, parseDeferredSessionEntry, } from "./session-lazy-state.js";
+import { loadIndexedEntries, recordIndex, trackAppendedState, deferAppendedSessionState, deferredStateForDetails, largeDetailsStateRange, parseDeferredSessionEntry, } from "./session-lazy-state.js";
 import { combineUsage } from "./usage-totals.js";
 export const CURRENT_SESSION_VERSION = 3;
 function createSessionId() {
@@ -378,7 +378,11 @@ export function loadEntriesFromFile(filePath) {
     let partialLength = 0;
     let byteOffset = 0;
     const fd = openSync(resolvedFilePath, "r");
+    let before;
     try {
+        before = fstatSync(fd, { bigint: true });
+        const cached = loadIndexedEntries(resolvedFilePath, fd, before);
+        if (cached) return cached;
         const buffer = Buffer.allocUnsafe(SESSION_READ_BUFFER_SIZE);
         while (true) {
             const bytesRead = readSync(fd, buffer, 0, buffer.length, null);
@@ -423,6 +427,8 @@ export function loadEntriesFromFile(filePath) {
     }
     if (partialLength > 0)
         appendFileSync(resolvedFilePath, "\n");
+    else
+        recordIndex(resolvedFilePath, entries, before);
     return entries;
 }
 /**
@@ -984,7 +990,9 @@ export class SessionManager {
             this.flushed = true;
         }
         else {
-            appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
+            const line = JSON.stringify(entry) + "\n";
+            appendFileSync(this.sessionFile, line);
+            return Buffer.byteLength(line);
         }
     }
     _appendEntry(entry) {
@@ -994,10 +1002,10 @@ export class SessionManager {
         this.leafId = entry.id;
         // Record the physical append point for lazy retention of new code-tool
         // snapshots. The first flush is handled by the normal loader on resume.
-        let appendOffset;
+        let before, appended;
         try {
-            appendOffset = this.persist && this.flushed && this.sessionFile ? statSync(this.sessionFile).size : undefined;
-            this._persist(entry);
+            before = this.persist && this.flushed && this.sessionFile ? statSync(this.sessionFile, { bigint: true }) : undefined;
+            appended = this._persist(entry);
         }
         catch (error) {
             // Keep memory in line with the file: an entry that was not written must not become the
@@ -1007,8 +1015,9 @@ export class SessionManager {
             this.leafId = previousLeafId;
             throw error;
         }
-        if (appendOffset !== undefined && this.sessionFile) {
-            deferAppendedSessionState(entry, this.sessionFile, appendOffset);
+        if (before && this.sessionFile) {
+            deferAppendedSessionState(entry, this.sessionFile, Number(before.size));
+            trackAppendedState(this.sessionFile, this.fileEntries, before, entry, appended);
         }
     }
     /** Append a message as child of current leaf, then advance leaf. Returns entry id.

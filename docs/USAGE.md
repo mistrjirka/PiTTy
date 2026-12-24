@@ -103,7 +103,11 @@ After a successful final answer or the next user message, completed tool runs co
 
 ## Sessions
 
-Use `/sessions` or `/resume` to search sessions associated with the current project. Selecting a session reloads its conversation inside the same PiTTy process. If Pi is currently streaming, PiTTy asks before switching.
+Use `/sessions` or `/resume` to search sessions associated with the current project. Each row shows the last assistant model, title, local activity time, short session ID and a recent user prompt or assistant excerpt when available. A model chosen after the last turn appears separately as **Selected**. Search by model, provider, ID or text. Combine terms such as `astra paper`. Matches on the model or ID come before mentions in messages. In large histories the picker reads the beginning and end only, so it can miss a rename in the middle or a turn behind a huge attachment. It omits counts for sampled histories. `pitty -c` still opens the most recently modified session in the project.
+
+Managed Pi stores byte offsets for large saved tool states under `cache/pitty-session-v1` in the agent directory. Opening a large history for the first time can still take time. Later opens can skip saved state until a tool needs it. File changes outside Pi, missing indexes or invalid offsets fall back to normal loading. The original conversation remains in its JSONL file.
+
+Selecting a session reloads its conversation inside the same PiTTy process. If Pi is currently streaming, PiTTy asks before switching.
 
 The `pitty-resume` launcher is useful when choosing an existing session is the primary task:
 

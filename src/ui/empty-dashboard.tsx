@@ -1,5 +1,5 @@
 import { useTerminalDimensions } from "@opentui/solid";
-import type { SessionChoice, SessionDiscoveryState } from "../sessions.ts";
+import { sessionHeading, type SessionChoice, type SessionDiscoveryState } from "../sessions.ts";
 import { colors } from "./theme.ts";
 import { Logo } from "./logo.tsx";
 
@@ -83,7 +83,7 @@ export function EmptyDashboard(props: EmptyDashboardProps) {
                     props.onSelectSession(choice);
                   }}
                 >
-                  <text fg={colors.text} wrapMode="none">› {choice.name}</text>
+                  <text fg={colors.text} wrapMode="none">› {sessionHeading(choice)}</text>
                 </box>
               ))}
             </box>

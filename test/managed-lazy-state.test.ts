@@ -67,3 +67,49 @@ managedTest("newly persisted medium snapshots are deferred; tiny states remain i
 		expect(reopened.getEntries()[2].message.details.state).toBe("small");
 	} finally { rmSync(folder, { recursive: true, force: true }); }
 });
+
+managedTest("indexed opens preserve Unicode, refresh appends and reject corrupt or stale offsets", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "pitty-lazy-index-"));
+    const old = process.env.PI_CODING_AGENT_DIR;
+    process.env.PI_CODING_AGENT_DIR = folder;
+    try {
+        const { loadEntriesFromFile, SessionManager, deferredStateForDetails, loadIndexedEntries } = await modules();
+        const { openSync, fstatSync, closeSync, readdirSync, renameSync } = await import("node:fs");
+        const large = "☃".repeat(5700000) + state;
+        const file = writeFixture(folder, 3, large);
+        function readIndex() {
+            const fd = openSync(file, "r");
+            try { return loadIndexedEntries(file, fd, fstatSync(fd,{bigint:true})); }
+            finally { closeSync(fd); }
+        }
+        expect(readIndex()).toBeUndefined();
+        loadEntriesFromFile(file);
+        const dir=join(folder,"cache","pitty-session-v1");
+        const index=join(dir,readdirSync(dir)[0]!);
+        expect(readFileSync(index,"utf8")).not.toContain("unicode");
+        const cached = readIndex();
+        expect(cached.length).toBe(2);
+        expect(deferredStateForDetails(cached[1].message.details)).toBeDefined();
+        expect(cached[1].message.details.state).toBe(large);
+        const session=SessionManager.open(file);
+        session.appendMessage({role:"user",content:"test 🐈", timestamp:3});
+        session.appendMessage({...result(state),toolCallId:"call-2"});
+        await new Promise(resolve => setTimeout(resolve, 400));
+        const again=readIndex();
+        expect(again.length).toBe(4);
+        expect(again[2].message.content).toBe("test 🐈");
+        expect(again[3].message.details.state).toBe(state);
+        writeFileSync(index,"broken");
+        expect(readIndex()).toBeUndefined();
+        expect(loadEntriesFromFile(file)[3].message.details.state).toBe(state);
+        expect(readIndex().length).toBe(4);
+        writeFileSync(file+".replacement",readFileSync(file,"utf8").replace("test 🐈","next 🐈"));
+        renameSync(file+".replacement",file);
+        expect(readIndex()).toBeUndefined();
+        expect(loadEntriesFromFile(file)[2].message.content).toBe("next 🐈");
+    } finally {
+        if(old === undefined) delete process.env.PI_CODING_AGENT_DIR;
+        else process.env.PI_CODING_AGENT_DIR=old;
+        rmSync(folder, {recursive:true,force:true});
+    }
+});
