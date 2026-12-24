@@ -17,6 +17,11 @@
         "originalSha256": null
       },
       {
+        "source": "vendor/pi-1.10.0/session-code-checkpoints.js",
+        "target": "dist/core/session-code-checkpoints.js",
+        "originalSha256": null
+      },
+      {
         "source": "vendor/pi-1.10.0/usage-totals.js",
         "target": "dist/core/usage-totals.js",
         "originalSha256": "bf4f1a74e72ee1b615f9ebb3bc68898de7b622d996136c852266bd13d29f0058"
@@ -264,8 +269,8 @@
     ]
   },
   "patchFiles": {
-    "vendor/pi-code-tool-0.6.2/extension.js": "f2a912c49b48f378a6786f9cd5e9491eda09580f5983becc034a596772ee5bf8",
-    "vendor/pi-code-tool-0.6.2/state-codec.js": "ea6c5e8a0746abd11ec7d60ce51c6ee584db8bc36abe871b6e8fccf897731350",
+    "vendor/pi-code-tool-0.6.2/extension.js": "782caa3b4b42a8b01506e20a1071f2ea4ce9ae380cedab66d011cf4587b7fb1c",
+    "vendor/pi-code-tool-0.6.2/state-codec.js": "a0d0a7865b5235f58785f94e9cea6650c4e3af13eb503b4f5a570cd7327f7b1f",
     "vendor/pi-code-tool-0.6.2/bridge.js": "f7517a3b94c3a5f8ddbf33307f4b2200f7094f90d6502aeaa9b37ba150d1dae3",
     "vendor/monty-runtime/package.json": "3251c5c4a982bddcf8519c132d15287ea2c801ba74c91835a198e91016e2f477",
     "vendor/monty-runtime/package-lock.json": "a473a9780f3a837989002996eaf68428bd1e89885a6ebdd39a4436e93bc4391f",
@@ -279,7 +284,7 @@
     "vendor/pi-code-tool-0.6.2/legacy.js": "e4d82888e5bf1a5b66aa7731027cfdac50f5f80c8b935033dff5a00d1e13013b",
     "vendor/pi-code-tool-0.6.2/output.js": "de24b68dffb9448e58a161fe8a3f2ab542fc7220ac313cbf44804e1db9486a43",
     "vendor/pi-code-tool-0.6.2/execution.js": "6944a6b5fc9ceb7695ddcbd2f88cb685bec0f2bba24d0e2574f2931d05703cb4",
-    "vendor/pi-1.10.0/session-manager.js": "07cc8e08bd4764ea894df38921f83d575188a1d4ed741ca23c01948b7ff234dd",
+    "vendor/pi-1.10.0/session-manager.js": "a157aa44ff18cf78b54e2dde28f6b345eb38a6f9e4aa40b1701d74c3a54c278b",
     "vendor/pi-1.10.0/session-lazy-state.js": "147ec84aaf7a20764d6df7be29c64daafc2ad3c538416dc36268ae2a388b2930",
     "vendor/pi-1.10.0/usage-totals.js": "e892205867a1367f61cf8fe6e137367ac1cd83df62b1ca6c29f00bd4d48cf937",
     "vendor/pi-1.10.0/agent-session.js": "724ca471fd796344cb0644f80a4e47bd0f28345124709b901cf4b37e76d9d989",
@@ -314,7 +319,8 @@
     "vendor/pi-1.10.0/system-prompt.js": "dfcca0f3fd75f7bed3f2b7a018502650d8c912933bbd790cdd4d375c3cf66787",
     "vendor/pi-1.10.0/compaction.js": "b8720514826a4ce46ca95e2fe8059e6e97d8a7dce74dbbefa29b0a6c00906fe1",
     "vendor/pi-1.10.0/compaction-utils.js": "d320410fd86731d00d9b72fff948701cbb281e1a665b206951a020c9cb0e07c2",
-    "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4"
+    "vendor/pi-1.10.0/branch-summarization.js": "edf91ff3da44406a4442a1775ab8df674bdd69c2da03d859a90d5d02661520c4",
+    "vendor/pi-1.10.0/session-code-checkpoints.js": "0702a9c42c245ae62ba7f2d96bb34a5efef104dbb7d0521502909219a8de9991"
   },
   "monty": {
     "version": "1.0.0",

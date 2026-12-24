@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync, gunzipSync } from "node:zlib";
+import { createHash, randomBytes } from "node:crypto";
 import { PiRpcClient } from "../src/rpc/pi-rpc-client.ts";
 
 const executable = process.env.PITTY_TEST_MANAGED_RUNTIME;
@@ -42,7 +43,7 @@ type Event = {
   };
 };
 type ApprovalChoice = "approve" | "deny" | "suspend";
-type CodeArguments = { code?: string; reset?: boolean; resume?: boolean };
+type CodeArguments = { code?: string; reset?: boolean; resume?: boolean; wait?: string };
 
 type Snapshot = {
   foreground: number;
@@ -77,6 +78,7 @@ async function fixture(options: {
   blockEdit?: boolean;
   scripted?: boolean;
   persistent?: boolean;
+  sidecars?: boolean;
   approvals?: ApprovalChoice[];
 } = {}) {
   if (!executable || !existsSync(executable) || !codeExtension || !existsSync(codeExtension)) {
@@ -131,6 +133,7 @@ async function fixture(options: {
       PITTY_CODE_FIXTURE_DIR: directory, PITTY_CODE_FIXTURE_CODE: code,
       PITTY_CODE_FIXTURE_SCRIPTED: options.scripted ? "1" : "0",
       PITTY_CODE_FIXTURE_BLOCK_EDIT: options.blockEdit ? "1" : "0",
+      PITTY_CODE_CHECKPOINT_SIDECARS: options.sidecars ? "1" : "0",
       PITTY_DISABLE_FORK_CODE_TOOL: "1", XDG_STATE_HOME: path.join(directory, "state"),
     },
     requestTimeoutMs: 15_000,
@@ -826,4 +829,66 @@ codeTest("real Python failed legacy reconstruction preserves state and ordinary 
   } finally {
     await f.cleanup();
   }
+}, 45_000);
+
+
+codeTest("opt-in real Python checkpoint survives compaction, restart, unchanged marker and native fork", async () => {
+  const f = await fixture({ scripted: true, persistent: true, sidecars: true });
+  const sessionFile = path.join(f.directory, "session.jsonl");
+  const marker = "pi-code-tool:sidecar-v1:";
+  try {
+    const source = randomBytes(48000).toString("base64");
+    await writeFile(path.join(f.directory, "seed.txt"), source);
+    const first = await f.runCode({code: 'blob = open("/workspace/seed.txt").read()'});
+    expect(first.details?.status, messageText(first)).toBe("ok");
+    expect((await f.runCode({code: 'blob = blob + "!b"'})).details?.status).toBe("ok");
+    expect((await f.runCode({code: 'blob = blob + "!c"'})).details?.status).toBe("ok");
+    const states=storedCodeStates(await readFile(sessionFile,"utf8"));
+    expect(states).toHaveLength(3);
+    expect(states.every(s=>s.startsWith(marker))).toBe(true);
+    expect(new Set(states).size).toBe(3);
+    await f.client.stop();
+    const {SessionManager}=await import(pathToFileURL(path.join(path.dirname(executable!),"core","session-manager.js")).href);
+    const manager=SessionManager.open(sessionFile);
+    try {
+      const current=manager.getEntries().filter((e:any)=>e.type==="message"&&e.message.toolName==="code");
+      manager.appendCompaction("fixture summary",current[2].id,100);
+      expect(()=>manager.readCodeCheckpoint(states[0])).toThrow("missing or was retired");
+      expect(manager.readCodeCheckpoint(states[2])).toContain(stateGzipMarker);
+    }finally{manager.closeCodeCheckpointStore();}
+    await f.client.restart(sessionFile);
+    // A prior completed cell may retain a now-retired state marker. Its wait
+    // returns only an observation and must never try to restore that old heap.
+    const historicalId="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    const cellDir=path.join(f.directory,"agent","code-output",createHash("sha256").update(f.directory).digest("hex").slice(0,16),"cells");
+    await mkdir(cellDir,{recursive:true});
+    await writeFile(path.join(cellDir,historicalId+".json"),JSON.stringify({
+      version:1,id:historicalId,status:"complete",
+      result:{content:[{type:"text",text:"old cell result"}],details:{state:states[0],status:"ok",calls:[]}},
+      observation:"old cell observation",
+    }));
+    const history=await f.runCode({wait:historicalId});
+    expect(history.details?.status,messageText(history)).toBe("ok");
+    expect(messageText(history)).toContain("[historical]");
+    expect(messageText(history)).toContain("old cell observation");
+    expect(storedCodeStates(await readFile(sessionFile,"utf8")).at(-1)).toBe(states[2]);
+    const observation=await f.runCode({wait:"fixture-absent-cell"});
+    expect(observation.details?.status,messageText(observation)).toBe("error");
+    expect(messageText(observation)).toContain("Could not read code cell");
+    // Invalid/observation-only requests must reuse the restored checkpoint
+    // rather than create a different state or silently reset.
+    expect(storedCodeStates(await readFile(sessionFile,"utf8")).at(-1)).toBe(states[2]);
+    const continued=await f.runCode({code:'print(len(blob), blob[-4:])'});
+    expect(continued.details?.status,messageText(continued)).toBe("ok");
+    expect(messageText(continued)).toContain(String(source.length+4)+" !b!c");
+    await f.client.stop();
+    const original=SessionManager.open(sessionFile);
+    let forkFile:string;
+    try{forkFile=original.createBranchedSession(original.getLeafId());}
+    finally{original.closeCodeCheckpointStore();}
+    await f.client.restart(forkFile);
+    const fromFork=await f.runCode({code:'print(len(blob), blob[-4:])'});
+    expect(fromFork.details?.status,messageText(fromFork)).toBe("ok");
+    expect(messageText(fromFork)).toContain(String(source.length+4)+" !b!c");
+  } finally { await f.cleanup(); }
 }, 45_000);

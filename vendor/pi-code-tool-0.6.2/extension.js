@@ -223,6 +223,8 @@ export function createPythonExtension(options = {}) {
         // Keep incompatible state byte-for-byte until an explicit reset.
         let blockedState = null;
         let restoredState = null;
+        let checkpointManager;
+        const decodeState = value => decodeSessionState(value, checkpointManager?.readCodeCheckpoint?.bind(checkpointManager));
         function savedState(current) {
             const serialized = current.dump();
             // Preserve the original plain/gzip representation while lazy import fails,
@@ -270,6 +272,7 @@ export function createPythonExtension(options = {}) {
         // restores and branching.
         pi.on('session_start', (_event, ctx) => {
             sessionEpoch++;
+            checkpointManager = ctx.sessionManager;
             let state;
             pendingCellId = undefined;
             // Walking backwards avoids reading every historical state snapshot.
@@ -292,7 +295,7 @@ export function createPythonExtension(options = {}) {
             blockedState = null;
             restoredState = null;
             try {
-                const decoded = state ? decodeSessionState(state) : undefined;
+                const decoded = state ? decodeState(state) : undefined;
                 session = decoded === undefined ? null : Session.load(decoded, sessionOptions);
                 if (state && decoded !== undefined)
                     restoredState = { encoded: state, decoded };
@@ -309,7 +312,7 @@ export function createPythonExtension(options = {}) {
         });
         function prepareCellState(result) {
             const encoded = result.details.state;
-            const decoded = decodeSessionState(encoded);
+            const decoded = decodeState(encoded);
             return { session: Session.load(decoded, sessionOptions), restored: { encoded, decoded } };
         }
         // The older build SDK lacks this managed-runtime lifecycle event.

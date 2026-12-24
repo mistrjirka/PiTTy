@@ -10,6 +10,7 @@ import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.js";
 import { createBranchSummaryMessage, createCompactionSummaryMessage, createCustomMessage, } from "./messages.js";
 import { loadIndexedEntries, recordIndex, trackAppendedState, deferAppendedSessionState, deferredStateForDetails, largeDetailsStateRange, parseDeferredSessionEntry, } from "./session-lazy-state.js";
 import { combineUsage } from "./usage-totals.js";
+import { STORAGE as CODE_STORAGE, MARKER as CODE_STATE_MARKER, SessionCodeCheckpoints, sidecarOptIn, entryState, copyCheckpointSidecars, canonicalSessionPath } from "./session-code-checkpoints.js";
 export const CURRENT_SESSION_VERSION = 3;
 function createSessionId() {
     return uuidv7();
@@ -716,6 +717,7 @@ export class SessionManager {
     labelTimestampsById = new Map();
     leafId = null;
     contextVersion = 0;
+    codeCheckpoints;
     /**
      * @param customSessionDir Custom session directory, or undefined for the cwd's default directory.
      *   The directory is created when the first session file is written.
@@ -745,10 +747,19 @@ export class SessionManager {
         this._setSessionFile(sessionFile);
     }
     _setSessionFile(sessionFile, preloadedFileEntries) {
+        const path = resolvePath(sessionFile);
+        // A separate lease per exact session path, not per project. Acquire
+        // before loading the tree, and refuse a second same-log managed writer.
+        const header = existsSync(path) ? readSessionHeaderForDiscovery(path) : undefined;
+        const nextStore = header?.codeCheckpointStorage === CODE_STORAGE
+            ? (this.codeCheckpoints?.file === canonicalSessionPath(path) ? this.codeCheckpoints : new SessionCodeCheckpoints(path))
+            : undefined;
+        if (this.codeCheckpoints !== nextStore) this.codeCheckpoints?.close();
+        this.codeCheckpoints = nextStore;
         this.contextVersion++;
-        this.sessionFile = resolvePath(sessionFile);
+        this.sessionFile = path;
         if (existsSync(this.sessionFile)) {
-            const entries = preloadedFileEntries ?? loadEntriesFromFile(this.sessionFile);
+            const entries = (nextStore ? undefined : preloadedFileEntries) ?? loadEntriesFromFile(this.sessionFile);
             // If file was empty, initialize it with a valid session header. If it was
             // non-empty but did not parse as a pi session, fail without modifying it.
             if (entries.length === 0) {
@@ -775,6 +786,8 @@ export class SessionManager {
         if (options?.id !== undefined) {
             assertValidSessionId(options.id);
         }
+        this.codeCheckpoints?.close();
+        this.codeCheckpoints = undefined;
         this.contextVersion++;
         this.sessionId = options?.id ?? createSessionId();
         const timestamp = new Date().toISOString();
@@ -785,6 +798,7 @@ export class SessionManager {
             timestamp,
             cwd: this.cwd,
             parentSession: options?.parentSession,
+            ...(this.persist && sidecarOptIn() ? { codeCheckpointStorage: CODE_STORAGE } : {}),
         };
         this.fileEntries = [header];
         this.byId.clear();
@@ -962,6 +976,17 @@ export class SessionManager {
     getSessionFile() {
         return this.sessionFile;
     }
+    /** Managed code-tool codec resolves a marker against this exact session. */
+    readCodeCheckpoint(value) {
+        if (!this.sessionFile || !value.startsWith(CODE_STATE_MARKER) || this.getHeader()?.codeCheckpointStorage !== CODE_STORAGE)
+            throw new Error("Python checkpoint is missing from this session. Restore its matching code-state directory or reset explicitly.");
+        this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
+        return this.codeCheckpoints.read(value);
+    }
+    closeCodeCheckpointStore() {
+        this.codeCheckpoints?.close();
+        this.codeCheckpoints = undefined;
+    }
     /**
      * A new session file is created only once the session contains a user or assistant message.
      * Setup entries alone (model, thinking level, system prompt) stay in memory so opening and
@@ -978,6 +1003,8 @@ export class SessionManager {
             if (!this._hasConversation())
                 return;
             mkdirSync(dirname(this.sessionFile), { recursive: true });
+            if (this.getHeader()?.codeCheckpointStorage === CODE_STORAGE)
+                this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
             const fd = openSync(this.sessionFile, "wx");
             try {
                 for (const e of this.fileEntries) {
@@ -990,6 +1017,8 @@ export class SessionManager {
             this.flushed = true;
         }
         else {
+            if (this.getHeader()?.codeCheckpointStorage === CODE_STORAGE)
+                this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
             const line = JSON.stringify(entry) + "\n";
             appendFileSync(this.sessionFile, line);
             return Buffer.byteLength(line);
@@ -1003,7 +1032,24 @@ export class SessionManager {
         // Record the physical append point for lazy retention of new code-tool
         // snapshots. The first flush is handled by the normal loader on resume.
         let before, appended;
+        const details = entryState(entry);
+        let originalState;
         try {
+            // New opted-in sessions use immutable sidecars. Do not collect
+            // existing inline logs. Snapshot must be durable before its marker.
+            if (details && this.persist && this.sessionFile &&
+                this.getHeader()?.codeCheckpointStorage === CODE_STORAGE &&
+                typeof details.state === "string" && details.state.length >= 16*1024) {
+                this.codeCheckpoints ??= new SessionCodeCheckpoints(this.sessionFile);
+                originalState = details.state;
+                try { details.state = this.codeCheckpoints.store(originalState); }
+                catch {
+                    // A sidecar I/O failure must not discard a completed tool
+                    // result. Persist the original string and stop retirement.
+                    this.codeCheckpoints.disable();
+                    details.state = originalState;
+                }
+            }
             before = this.persist && this.flushed && this.sessionFile ? statSync(this.sessionFile, { bigint: true }) : undefined;
             appended = this._persist(entry);
         }
@@ -1013,6 +1059,7 @@ export class SessionManager {
             this.fileEntries.pop();
             this.byId.delete(entry.id);
             this.leafId = previousLeafId;
+            if (originalState !== undefined) details.state = originalState;
             throw error;
         }
         if (before && this.sessionFile) {
@@ -1119,6 +1166,9 @@ export class SessionManager {
             ...(systemMessage ? { systemMessage: { ...systemMessage, timestamp: new Date(timestamp).getTime() } } : {}),
         };
         this._appendEntry(entry);
+        // A successful append is necessary, but retirement also checks the
+        // exact durable log and fsyncs the compaction boundary itself.
+        this.codeCheckpoints?.retireAfterCompaction(entry.id, this.fileEntries);
         return entry.id;
     }
     /** Append a custom entry (for extensions) as child of current leaf, then advance leaf. Returns entry id. */
@@ -1474,6 +1524,7 @@ export class SessionManager {
             timestamp,
             cwd: this.cwd,
             parentSession: this.persist ? previousSessionFile : undefined,
+            ...(this.getHeader()?.codeCheckpointStorage === CODE_STORAGE ? { codeCheckpointStorage: CODE_STORAGE } : {}),
         };
         // Collect labels for entries in the path
         const pathEntryIds = new Set(pathWithoutLabels.map((e) => e.id));
@@ -1500,6 +1551,12 @@ export class SessionManager {
                 pathEntryIds.add(labelEntry.id);
                 labelEntries.push(labelEntry);
                 parentId = labelEntry.id;
+            }
+            if (header.codeCheckpointStorage === CODE_STORAGE && previousSessionFile) {
+                copyCheckpointSidecars(previousSessionFile, newSessionFile, pathWithoutLabels);
+                const nextStore = new SessionCodeCheckpoints(newSessionFile);
+                this.codeCheckpoints?.close();
+                this.codeCheckpoints = nextStore;
             }
             this.fileEntries = [header, ...pathWithoutLabels, ...labelEntries];
             this.sessionId = newSessionId;
@@ -1600,7 +1657,7 @@ export class SessionManager {
     static forkFrom(sourcePath, targetCwd, sessionDir, options) {
         const resolvedSourcePath = resolvePath(sourcePath);
         const resolvedTargetCwd = resolvePath(targetCwd);
-        const sourceEntries = loadEntriesFromFile(resolvedSourcePath);
+        let sourceEntries = loadEntriesFromFile(resolvedSourcePath);
         if (sourceEntries.length === 0) {
             throw new Error(`Cannot fork: source session file is empty or invalid: ${resolvedSourcePath}`);
         }
@@ -1628,7 +1685,20 @@ export class SessionManager {
             timestamp,
             cwd: resolvedTargetCwd,
             parentSession: resolvedSourcePath,
+            ...(sourceHeader.codeCheckpointStorage === CODE_STORAGE ? { codeCheckpointStorage: CODE_STORAGE } : {}),
         };
+        if (newHeader.codeCheckpointStorage === CODE_STORAGE) {
+            // A static fork cannot guarantee source ownership while the source
+            // is open in another process; fail rather than race retirement.
+            const sourceStore = new SessionCodeCheckpoints(resolvedSourcePath);
+            try {
+                sourceEntries = loadEntriesFromFile(resolvedSourcePath);
+                if (sourceEntries[0]?.id !== sourceHeader.id || sourceEntries[0]?.codeCheckpointStorage !== CODE_STORAGE)
+                    throw Error("Source code-checkpoint session changed before fork");
+                copyCheckpointSidecars(resolvedSourcePath, newSessionFile, sourceEntries);
+            }
+            finally { sourceStore.close(); }
+        }
         // Write the header and all non-header entries through one fd. Reopening the file per entry
         // is slow where open/close is expensive (e.g. filesystem security monitors).
         const fd = openSync(newSessionFile, "wx");

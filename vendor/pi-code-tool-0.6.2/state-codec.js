@@ -14,7 +14,14 @@ export function encodeSessionState(json) {
     }).toString("base64");
 }
 /** Accept both historical plain JSON and new compressed snapshots. */
-export function decodeSessionState(value) {
+export function decodeSessionState(value, resolveCheckpoint) {
+    if (value.startsWith('pi-code-tool:sidecar-v1:')) {
+        if (!resolveCheckpoint)
+            throw new Error('Python checkpoint is stored in this session’s code-state directory. Open with a compatible managed runtime and matching directory, or reset explicitly.');
+        value = resolveCheckpoint(value);
+        if (value.startsWith('pi-code-tool:sidecar-v1:'))
+            throw new Error('Nested Python checkpoint reference is invalid.');
+    }
     if (value.startsWith('pi-code-tool:pruned-v1:'))
         throw new Error('This Python restore point was retired after compaction. Earlier messages remain available. Use reset=true to start a new Python state explicitly.');
     if (!value.startsWith(GZIP_MARKER))
