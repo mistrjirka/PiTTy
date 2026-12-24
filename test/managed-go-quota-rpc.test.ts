@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,11 +20,14 @@ run("managed Go model receives checkpoint notice and one continuation after a re
     args: ["--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-tools",
       "--extension", extension, "--extension", resolveBundledGoQuotaPath(undefined, path.resolve(import.meta.dir, "../src")),
       "--provider", "opencode-go", "--model", "fixture"],
-    env: { HOME: dir, PI_CODING_AGENT_DIR: dir, PITTY_BTW_FIXTURE_DIR: dir,
+    env: { HOME: dir, XDG_CONFIG_HOME: dir, APPDATA: dir, PI_CODING_AGENT_DIR: dir, PITTY_BTW_FIXTURE_DIR: dir,
       PITTY_DISABLE_FORK_CODE_TOOL: "1", XDG_STATE_HOME: path.join(dir, "state") },
     requestTimeoutMs: 15_000,
   });
   try {
+    const configDir = path.join(dir, process.platform === "win32" ? "PiTTy" : "pitty");
+    await mkdir(configDir);
+    await writeFile(path.join(configDir, "go-resume.json"), JSON.stringify({ enabled: true }));
     await writeFile(path.join(dir, "settings.json"), JSON.stringify({ packages: [], retry: { enabled: false } }));
     await writeFile(path.join(dir, "auth.json"), JSON.stringify({ "opencode-go": {type: "api_key", key: "fake"} }));
     const provider = (await readFile(path.join(import.meta.dir, "fixtures/managed-cache-usage-extension.mjs"), "utf8"))

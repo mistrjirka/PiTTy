@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9
+
+- OpenCode Go can warn the active model at 10% remaining and resume interrupted work after the five-hour quota resets. The warning includes the local reset time and recommends a checkpoint and a handoff to teammates.
+- Both features are off by default. Use `/go-resume on` for the current tab, `/go-resume status` to check the timer and `/go-resume off` to cancel. To opt in for new tabs, save `{"enabled":true}` in `go-resume.json` beside PiTTy's theme settings.
+- Keep the tab open with the same model selected. A new task or a model switch cancels the wake. Weekly and monthly blocks prevent automatic recovery.
+
 ## 1.3.8
 
 - Use `agent_send` from the root to reopen a completed child with its saved context. `agent_list` shows saved children after a restart. Explicitly stopped agents stay stopped.

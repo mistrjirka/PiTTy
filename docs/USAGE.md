@@ -197,6 +197,8 @@ PiTTy checks GitHub Releases asynchronously at startup; set `PITTY_NO_UPDATE_CHE
 
 ## OpenCode Go five-hour quota
 
+Warnings and automatic recovery are **off by default**. Use `/go-resume on` to opt in for the current tab. To enable them in new tabs, save `{"enabled":true}` in `go-resume.json` next to PiTTy's theme settings. On Linux the default path is `~/.config/pitty/go-resume.json`. Remove the file or set `enabled` to `false` to restore the default.
+
 When an `opencode-go` model has 10% or less left, PiTTy advises it once per window to checkpoint, record live jobs and tell collaborators when it expects to return. The warning includes the local reset time. The agent can keep working. PiTTy never posts on its behalf.
 
 PiTTy checks Go usage on active requests at most once per minute, so a large request can exhaust the allowance before a warning. After a quota error and Pi's own retries, PiTTy checks the Go usage endpoint again. Only a confirmed five-hour block schedules a wake. It checks again five seconds after reset and retries up to three times at 30-second intervals if the reading is unavailable, the quota remains blocked or the agent is busy.

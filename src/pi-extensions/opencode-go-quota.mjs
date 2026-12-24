@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { themeConfigPath } from "../config/theme-config.ts";
 import { fetchOpencodeUsage } from "../integrations/opencode-usage.ts";
 
 const GO = "opencode-go";
@@ -17,12 +19,19 @@ function readUsage() {
   });
 }
 
-export default function goQuota(pi) {
-  installGoQuota(pi);
+export function goResumeEnabled(file = path.join(path.dirname(themeConfigPath()), "go-resume.json")) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"))?.enabled === true;
+  } catch {
+    return false;
+  }
 }
 
-export function installGoQuota(pi, { read = readUsage, now = Date.now, schedule = setTimeout, cancel = clearTimeout } = {}) {
-  let enabled = true;
+export default function goQuota(pi) {
+  installGoQuota(pi, { enabled: goResumeEnabled() });
+}
+
+export function installGoQuota(pi, { enabled = false, read = readUsage, now = Date.now, schedule = setTimeout, cancel = clearTimeout } = {}) {
   let warnedUntil = 0;
   let refreshAt = 0;
   let failure;
@@ -80,6 +89,7 @@ export function installGoQuota(pi, { read = readUsage, now = Date.now, schedule 
   });
 
   pi.on("agent_end", event => {
+    if (!enabled) return;
     const last = event.messages.findLast(m => m.role === "assistant");
     failure = last?.provider === GO && last.stopReason === "error" &&
       /\b429\b|rate[-_ ]?limit|quota|usage[_ -]?limit|too many requests|5[- ]?h(?:our)?s?\b/i.test(last.errorMessage ?? "")

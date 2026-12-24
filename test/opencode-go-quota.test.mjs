@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installGoQuota } from "../src/pi-extensions/opencode-go-quota.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { goResumeEnabled, installGoQuota } from "../src/pi-extensions/opencode-go-quota.mjs";
 
-function fixture() {
+function fixture(enabled = true) {
   const handlers = {};
   const sent = [], notices = [];
   const ctx = {
@@ -20,6 +23,7 @@ function fixture() {
     registerCommand: (name, cmd) => { handlers[name] = cmd.handler; },
     sendMessage: (msg, opts) => sent.push({msg, opts}),
   }, {
+    enabled,
     read: async () => { reads++; return usage; },
     now: () => now,
     schedule: (fn, delay) => (timer = {fn, delay}),
@@ -125,4 +129,38 @@ test("blocked monthly quota, queued messages or unavailable usage never force a 
     assert.equal(f.timer, undefined);
     assert.equal(f.sent.length, 0);
   }
+});
+
+test("only explicit boolean true opts new tabs in", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pitty-quota-pref-"));
+  const file = join(dir, "go-resume.json");
+  try {
+    assert.equal(goResumeEnabled(file), false);
+    for (const raw of ["null", "{", "{}", '{"enabled":false}', '{"enabled":"true"}']) {
+      writeFileSync(file, raw);
+      assert.equal(goResumeEnabled(file), false);
+    }
+    writeFileSync(file, '{"enabled":true}');
+    assert.equal(goResumeEnabled(file), true);
+  } finally {
+    rmSync(dir, {recursive:true, force:true});
+  }
+});
+
+test("a fresh tab stays off until opted in and never queries usage while disabled", async () => {
+  const f = fixture(false);
+  f.emit("go-resume", "status");
+  assert.match(f.notices.at(-1), /off$/);
+  assert.equal(await f.emit("context", {messages:[]}), undefined);
+  f.w.rateLimited = true;
+  await f.error();
+  assert.equal(f.reads, 0);
+  assert.equal(f.timer, undefined);
+  f.emit("go-resume", "on");
+  await f.error();
+  assert.ok(f.timer);
+  f.emit("go-resume", "off");
+  assert.equal(f.timer, undefined);
+  await f.error();
+  assert.equal(f.reads, 1);
 });
