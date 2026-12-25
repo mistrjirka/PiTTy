@@ -1146,6 +1146,12 @@ export class AgentSession {
         if (this.cacheMaintenance === "compact" && !this.autoCompactionEnabled) {
             return { state: "inactive", action: "compact", reason: "Automatic compaction disabled" };
         }
+        if (this.cacheMaintenance === "compact" && this.compactionMethod === "cache-aware") {
+            const capability = this.compactionMethods.find((item) => item.id === "cache-aware");
+            if (!capability.available) {
+                return { state: "inactive", action: "compact", reason: capability.reason };
+            }
+        }
         if (this.cacheMaintenance === "keep-warm" &&
             this.model &&
             this._modelRuntime.getProvider(this.model.provider)?.sideQuestionUsesLiveContext) {
@@ -1166,8 +1172,10 @@ export class AgentSession {
     }
     get compactionMethods() {
         const provider = this.model && this._modelRuntime.getProvider(this.model.provider);
-        const customWireHooks = !provider?.sideQuestionUsesLiveContext && this._extensionRunner.hasProviderTransformHooks();
-        const isolated = Boolean(provider?.streamSideQuestion) && !customWireHooks;
+        const customWireHooks = this._extensionRunner.hasProviderTransformHooks();
+        // A live SDK continuation is useful for independent BTW questions but
+        // cannot replay a captured checkpoint without changing its live state.
+        const isolated = Boolean(provider?.streamSideQuestion) && !provider.sideQuestionUsesLiveContext && !customWireHooks;
         const extension = Boolean(this._extensionRunner.getCommand("one-round-compaction"));
         return [
             {
@@ -1175,9 +1183,11 @@ export class AgentSession {
                 available: isolated,
                 reason: isolated
                     ? undefined
-                    : customWireHooks
-                        ? "Custom provider payload or header hooks cannot be replayed safely"
-                        : "Provider has no isolated summary capability; ordinary compaction uses a standalone summary",
+                    : provider?.sideQuestionUsesLiveContext
+                        ? "Live provider context cannot be replayed safely for a checkpoint"
+                        : customWireHooks
+                            ? "Custom provider payload or header hooks cannot be replayed safely"
+                            : "Provider has no isolated summary capability; ordinary compaction uses a standalone summary",
             },
             {
                 id: "extension",
@@ -2492,6 +2502,7 @@ export class AgentSession {
     get canPrepareCacheCompaction() {
         return (this.autoCompactionEnabled &&
             this.cacheMaintenance === "compact" &&
+            (this.compactionMethod !== "cache-aware" || this.compactionMethods.some((item) => item.id === "cache-aware" && item.available)) &&
             !this.isCompacting &&
             !this._inputActive &&
             !this._extensionRunner.isAwaitingInput &&

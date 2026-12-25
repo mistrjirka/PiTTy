@@ -31,8 +31,10 @@ export function createCompactionPolicyActions(ports: ExtensionModelPorts, refres
     const unsupported = session?.compactionMethod === undefined ? "Requires a current Pi runtime" : undefined;
     const status = session?.cacheMaintenanceStatus;
     const detail = status?.state === "inactive" && session?.cacheMaintenance !== "off" ? status.reason : undefined;
+    const cacheCapability = session?.compactionMethods?.find((item) => item.id === "cache-aware");
+    const standalone = session?.compactionMethod === "cache-aware" && cacheCapability?.available === false;
     return [
-      { id: "method", label: "Method", summary: session?.compactionMethod ? COMPACTION_METHOD_LABELS[session.compactionMethod] : unsupported ?? "Unavailable", ...(unsupported ? { disabledReason: unsupported } : {}) },
+      { id: "method", label: "Method", summary: session?.compactionMethod ? COMPACTION_METHOD_LABELS[session.compactionMethod] + (standalone ? " · standalone on this model" : "") : unsupported ?? "Unavailable", ...(unsupported ? { disabledReason: unsupported } : {}), ...(standalone && cacheCapability.reason ? { detail: cacheCapability.reason } : {}) },
       { id: "maintenance", label: "Before cache expiry", summary: cacheMaintenanceSummary(session), ...(unsupported ? { disabledReason: unsupported } : {}), ...(detail ? { detail } : {}) },
       ...(session?.compactionMethod === "cache-aware" ? [{
         id: "target", label: "Target after compaction",
@@ -58,7 +60,18 @@ export function createCompactionPolicyActions(ports: ExtensionModelPorts, refres
         await runtime.client.setCacheMaintenance(id.slice(12) as CacheMaintenanceMode);
         ports.setDetailSettingSelectedId("maintenance");
       }
-      await ports.refreshState(runtime);
+      if (!await ports.refreshState(runtime)) throw new Error("Policy saved, but the live session state could not be refreshed.");
+      if (ports.activeRuntime() !== runtime) return;
+      const matches = () => id.startsWith("method:")
+        ? ports.sessionState()?.compactionMethod === id.slice(7)
+        : ports.sessionState()?.cacheMaintenance === id.slice(12);
+      // A periodic get_state may already have been in flight before the save.
+      // Read once more rather than declaring success from that stale snapshot.
+      if (!matches()) {
+        if (!await ports.refreshState(runtime)) throw new Error("Policy saved, but the live session state could not be refreshed.");
+        if (ports.activeRuntime() !== runtime) return;
+        if (!matches()) throw new Error("The requested policy did not change in this session. Check the project settings or runtime.");
+      }
       ports.setSettingsRoute("compaction");
     } catch (error) {
       ports.setSettingsErrors((errors) => ({ ...errors, compaction: error instanceof Error ? error.message : String(error) }));

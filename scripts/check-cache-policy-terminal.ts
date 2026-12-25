@@ -10,6 +10,7 @@ const root = path.resolve(import.meta.dir, "..");
 // Select the built release entry without changing the interaction fixture.
 const appEntry = path.resolve(process.env.PITTY_TEST_APP_ENTRY || path.join(root, "src/index.tsx"));
 const output = path.resolve(process.argv[2] || path.join(root, "../validation/cache-policy-terminal"));
+const compactionOnly = process.argv.includes("--compaction-only");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "pitty-cache-policy-"));
 const home = path.join(temp, "home");
 const config = path.join(temp, "config");
@@ -117,8 +118,25 @@ try {
   await visible("Thinking level");
   assert.ok(records().some((row) => row.type === "set_compaction_method" && row.method === "extension"));
   await capture("04-extension-selected", ["Two-model extension", "Thinking level"]);
+  // An unsupported current provider must not prevent saving the global method.
+  fs.writeFileSync(control, JSON.stringify({ cacheAwareUnavailable: true }));
+  await key("Escape");
+  await click("Compaction");
+  await visible("Compaction settings");
   await click("Method");
-  await visible("Compaction method");
+  await visible("Standalone summary on this model");
+  await click("Cache-aware");
+  await visible("Compaction settings");
+  await visible("standalone on this model");
+  assert.ok(records().some((row) => row.type === "set_compaction_method" && row.method === "cache-aware"));
+  await capture("04a-standalone-fallback", ["Cache-aware", "standalone on this model", "Provider has no isolated summary capability"]);
+  // An acknowledgement without the effective setting changing must be visible.
+  fs.writeFileSync(control, JSON.stringify({ cacheAwareUnavailable: true, ignoreCompactionMethod: true }));
+  await click("Method");
+  await click("Two-model extension");
+  await visible("The requested policy did not change in this session");
+  await capture("04c-policy-noop-error", ["The requested policy did not change in this session"]);
+  fs.writeFileSync(control, "{}");
   await click("Cache-aware");
   await visible("Compaction settings");
   for (const [label, mode] of [["Keep cache warm", "keep-warm"], ["Off", "off"], ["Compact before expiry", "compact"]]) {
@@ -130,39 +148,46 @@ try {
     if (mode === "keep-warm") await capture("04b-warm-unavailable", ["This provider does not support safe cache warming"]);
   }
   assert.equal(fs.readFileSync(oneRoundFile, "utf8"), extensionConfig, "Policy changes modified extension model configuration");
-  await key("Escape");
-  await click("Claude account for new tabs");
-  await visible("Current tab: work");
-  await capture("05-account-picker", ["Current tab: work", "home (slot 2)"]);
-  await click("home (slot 2)");
-  await key("Escape");
-  await visible("claude(work) 5h 89%");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(config, "pitty/claude-usage-account.json"), "utf8")).account, 2);
-  // The tab strip's plus button creates a real second Pi RPC child.
-  await click("+");
-  await visible("claude(home) 5h 0%");
-  await visible("7d 51%");
-  const launches = records().filter((row) => row.type === "launch");
-  assert.deepEqual(launches.map((row) => row.account), ["work", "home"]);
-  assert.equal(launches[1]!.configDir, ordinary);
-  await capture("06-new-tab-home", ["claude(home) 5h 0%", "7d 51%"]);
+  if (compactionOnly) {
+    fs.writeFileSync(path.join(output, "rpc-metadata.jsonl"), fs.readFileSync(log));
+    console.log("PASS: real PTY cache-aware and extension method setters, explicit standalone fallback, no-op error, cache maintenance and unchanged extension configuration.");
+    console.log("App entry: " + appEntry);
+    console.log("Terminal frames: " + output);
+  } else {
+    await key("Escape");
+    await click("Claude account for new tabs");
+    await visible("Current tab: work");
+    await capture("05-account-picker", ["Current tab: work", "home (slot 2)"]);
+    await click("home (slot 2)");
+    await key("Escape");
+    await visible("claude(work) 5h 89%");
+    assert.equal(JSON.parse(fs.readFileSync(path.join(config, "pitty/claude-usage-account.json"), "utf8")).account, 2);
+    // The tab strip's plus button creates a real second Pi RPC child.
+    await click("+");
+    await visible("claude(home) 5h 0%");
+    await visible("7d 51%");
+    const launches = records().filter((row) => row.type === "launch");
+    assert.deepEqual(launches.map((row) => row.account), ["work", "home"]);
+    assert.equal(launches[1]!.configDir, ordinary);
+    await capture("06-new-tab-home", ["claude(home) 5h 0%", "7d 51%"]);
 
-  fs.writeFileSync(control, JSON.stringify({ pushSequence: 1, home: { percent: 17, observedAt: Date.now() - 120000 } }));
-  await visible("claude(home) 5h 17%");
-  fs.writeFileSync(control, JSON.stringify({ pushSequence: 2, home: { status: "error" } }));
-  await visible("stale 2m");
-  await visible("5h 17%");
-  await capture("07-stale-measurement", ["claude(home) 5h 17%", "stale 2m"]);
-  fs.writeFileSync(control, JSON.stringify({ pushSequence: 3, home: { percent: null, resetAt: null } }));
-  await visible("5h ?·?");
-  await capture("08-unknown-window", ["claude(home) 5h ?\u00b7?"]);
-  await click("New conversation");
-  await visible("claude(work) 5h 89%");
-  await capture("09-return-to-work", ["claude(work) 5h 89%", "7d 11%"]);
-  fs.writeFileSync(path.join(output, "rpc-metadata.jsonl"), fs.readFileSync(log));
-  console.log("PASS: real PTY profile selection, new-tab binding, both quota labels, live updates, stale/unknown states, method/policy setters, typing veto, unchanged extension configuration.");
-  console.log("App entry: " + appEntry);
-  console.log("Terminal frames: " + output);
+    fs.writeFileSync(control, JSON.stringify({ pushSequence: 1, home: { percent: 17, observedAt: Date.now() - 120000 } }));
+    await visible("claude(home) 5h 17%");
+    fs.writeFileSync(control, JSON.stringify({ pushSequence: 2, home: { status: "error" } }));
+    await visible("stale 2m");
+    await visible("5h 17%");
+    await capture("07-stale-measurement", ["claude(home) 5h 17%", "stale 2m"]);
+    fs.writeFileSync(control, JSON.stringify({ pushSequence: 3, home: { percent: null, resetAt: null } }));
+    await visible("5h ?·?");
+    await capture("08-unknown-window", ["claude(home) 5h ?\u00b7?"]);
+    await click("New conversation");
+    await visible("claude(work) 5h 89%");
+    await capture("09-return-to-work", ["claude(work) 5h 89%", "7d 11%"]);
+    fs.writeFileSync(path.join(output, "rpc-metadata.jsonl"), fs.readFileSync(log));
+    console.log("PASS: real PTY profile selection, new-tab binding, both quota labels, live updates, stale/unknown states, method/policy setters, typing veto, unchanged extension configuration.");
+    console.log("App entry: " + appEntry);
+    console.log("Terminal frames: " + output);
+  }
 } catch (error) {
   try { await capture("failure"); fs.copyFileSync(log, path.join(output, "failure-rpc-metadata.jsonl")); } catch { /* Preserve the original failure. */ }
   throw error;

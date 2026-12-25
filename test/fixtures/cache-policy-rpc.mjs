@@ -63,7 +63,9 @@ rl.on("line", (line) => {
   const response = (data) => send({ type: "response", id: command.id, command: command.type, success: true,
     ...(data === undefined ? {} : { data }) });
   switch (command.type) {
-    case "get_state": response(state); break;
+    case "get_state": response({ ...state, compactionMethods: control().cacheAwareUnavailable ? [
+      { id: "cache-aware", available: false, reason: "Provider has no isolated summary capability" }, { id: "extension", available: true },
+    ] : state.compactionMethods }); break;
     case "get_messages": response({ messages: history }); break;
     case "get_fork_messages": response({ messages: [] }); break;
     case "get_provider_usage": response(usage()); break;
@@ -73,7 +75,9 @@ rl.on("line", (line) => {
       userMessages: history.length / 2, assistantMessages: history.length / 2, toolCalls: 0, toolResults: 0,
       totalMessages: history.length, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }, cost: 0,
       contextUsage: { tokens: 0, contextWindow: 200000, percent: 0 } }); break;
-    case "set_compaction_method": state.compactionMethod = command.method; response({ method: command.method }); break;
+    case "set_compaction_method":
+      if (!control().ignoreCompactionMethod) state.compactionMethod = command.method;
+      response({ method: command.method }); break;
     case "set_cache_maintenance":
       state.cacheMaintenance = command.mode;
       state.cacheMaintenanceStatus = command.mode === "keep-warm"

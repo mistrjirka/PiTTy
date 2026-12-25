@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix the cache-aware compaction selector for custom local providers. Standard JSON-configured OpenAI chat-completions endpoints can replay the captured conversation prefix in an isolated summary request. Cache hits depend on the endpoint retaining that prefix; the UI does not promise cache savings or a cache-expiry timer when the provider cannot report a lifetime.
+- Cache-aware remains selectable as a global preference even when the current model uses a standalone summary instead. Native live-context providers, mixed/unknown APIs and non-replayable request transforms are not treated as isolated compaction. The settings panel shows the fallback and reports failed or unchanged policy saves instead of silently ignoring input.
+
 ## 1.3.12
 
 - OpenCode Go and OpenCode model selectors now use the latest validated remote catalog to determine which built-in chat models are selectable. Retired aliases no longer reappear from bundled model metadata after refresh. Offline fallback and explicit historical model lookup remain available; no model is silently substituted.

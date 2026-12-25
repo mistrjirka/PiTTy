@@ -1,0 +1,16 @@
+# Cache-aware compaction with custom providers
+
+The 1.3.12 runtime advertised no isolated summary capability for a plain `models.json` provider using `openai-completions`. The method picker suppressed its selection before sending RPC, so a saved two-model policy appeared impossible to change. Reproduced against the installed runtime with an offline JSON-defined fixture. This is a capability declaration/selection bug, not a transport timeout.
+
+The fix grants the existing independent request interface only to JSON-only providers whose chat models all use the standard stateless chat-completions API. The replay uses the same adapter, endpoint, prepared credentials, options and captured message prefix as a normal request, with continuation disabled. It doesn't execute tools or modify conversation history before a successful checkpoint. Native/live context, mixed or unknown APIs, extension streams, and applicable payload/header transforms remain ineligible. A live-context side question is not equivalent to a replayable checkpoint. The persistent cache-aware preference stays selectable, with an explicit standalone summary fallback for manual/required compaction on an ineligible model. Expiry compaction is inactive for those models; no cache lifetime is invented for JSON endpoints that do not provide one.
+
+A cache-aware request preserves the prefix so a server can reuse its previously computed KV cache. It does not force the server to retain the prefix or guarantee a hit. For example, llama.cpp's completion API defaults to prompt caching and can report cached-token usage, while some compatible endpoints reuse a native KV prefix without returning hit counts. Do not equate compatible wire protocol with measured cache savings.
+
+Verification in an isolated runtime and project:
+
+- Installed 1.3.12 reproducer advertised cache-aware unavailable on a JSON chat-completions provider.
+- Real managed RPC against a localhost synthetic streaming chat API: the preference switches and persists; the summary request preserves the exact last main-request message prefix and appends the checkpoint instruction, and the checkpoint records method/cache usage from the fixture. The mixed-API fixture stays ineligible.
+- Real managed RPC on a synthetic native live-context provider: capability reports unavailable, expiry maintenance reports inactive, and manual compaction records a standalone summary rather than invoking an aside.
+- Offline managed RPC verifies built-in OpenAI, Anthropic and OpenCode Go still advertise isolated cache capability; no model requests sent.
+- Isolated tmux PTY smoke: `bun scripts/check-cache-policy-terminal.ts /tmp/pitty-policy-verify --compaction-only` proves unavailable current provider still sends the method setter, shows the standalone status, exposes an acknowledged-but-unchanged setting as an error, and preserves extension model configuration. This mode avoids unrelated account-selection checks.
+- The scoped compaction, rendering, managed RPC and RPC unit suite passed (86 tests), plus the additional built-in smoke; TypeScript check, runtime build, and all 53 managed manifest file hashes passed. No running sessions or installed runtime were modified. Cache-hit counts in the synthetic HTTP test are fixture values, not a benchmark of actual local inference.
