@@ -21,7 +21,7 @@ test("method picker opens the loaded extension with keyboard input", async () =>
   expect(opened).toEqual(["method:extension"]);
 });
 
-test("an unsupported engine shows its reason and cannot be selected", async () => {
+test("cache-aware preference remains selectable with an explicit standalone fallback; unavailable extension is disabled", async () => {
   const opened: string[] = [];
   const setup = await mount(() => <ExtensionSettingsList title="Compaction method" backLabel="esc ‹ compaction"
     rows={compactionMethodRows({ compactionMethod: "cache-aware", compactionMethods: [
@@ -32,7 +32,12 @@ test("an unsupported engine shows its reason and cannot be selected", async () =
   expect(setup.captureCharFrame()).toContain("This provider has no reusable conversation cache");
   setup.mockInput.pressEnter();
   await setup.flush();
-  expect(opened).toEqual([]);
+  expect(opened).toEqual(["method:cache-aware"]);
+  expect(setup.captureCharFrame()).toContain("Standalone summary on this model");
+  setup.mockInput.pressArrow("down");
+  setup.mockInput.pressEnter();
+  await setup.flush();
+  expect(opened).toEqual(["method:cache-aware"]);
 });
 
 test("account picker names the running account separately from its saved choice", async () => {

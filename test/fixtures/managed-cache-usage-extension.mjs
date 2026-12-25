@@ -119,6 +119,7 @@ export default function (pi) {
     stream: main,
     streamSimple: main,
     streamSideQuestion: (model, context, options) => request("aside", model, context, options),
+    ...(process.env.PITTY_LIVE_CONTEXT_FIXTURE === "1" ? { sideQuestionUsesLiveContext: true } : {}),
   });
   if (process.env.PITTY_EXPIRY_FIXTURE === "1") pi.on("session_before_compact", async (event) => {
     writeFileSync(path.join(directory, "compaction-started"), "");

@@ -18,7 +18,7 @@ async function waitFor(check: () => boolean | Promise<boolean>, label: string): 
   }
 }
 
-async function fixture(profile: string, extension = false, expiry = false, nativeExpiry = false) {
+async function fixture(profile: string, extension = false, expiry = false, nativeExpiry = false, liveContext = false) {
   if (!executable || !existsSync(executable)) throw new Error("Set PITTY_TEST_MANAGED_RUNTIME to the built runtime.");
   const directory = await mkdtemp(path.join(os.tmpdir(), "pitty-managed-cache-"));
   const agentDirectory = path.join(directory, "agent");
@@ -47,6 +47,7 @@ async function fixture(profile: string, extension = false, expiry = false, nativ
       PITTY_USAGE_EXTENSION: extension ? "1" : "0",
       PITTY_EXPIRY_FIXTURE: expiry ? "1" : "0",
       PITTY_NATIVE_EXPIRY_FIXTURE: nativeExpiry ? "1" : "0",
+      PITTY_LIVE_CONTEXT_FIXTURE: liveContext ? "1" : "0",
       PITTY_DISABLE_FORK_CODE_TOOL: "1",
       XDG_STATE_HOME: path.join(directory, "state"),
     },
@@ -252,5 +253,25 @@ run("native cache expiry uses the target and preserves pending tools and late in
     expect(continuation).toContain("SIDE ANSWER");
     expect(continuation.match(/saved pending command result/g)).toHaveLength(1);
     expect(continuation.match(/Preserve this late user correction/g)).toHaveLength(1);
+  } finally { await f.cleanup(); }
+}, 30_000);
+
+run("native live-context provider reports standalone fallback and does not schedule an isolated checkpoint", async () => {
+  const f = await fixture("live", false, false, false, true);
+  try {
+    await f.client.setCompactionMethod("cache-aware");
+    const state = await f.client.getState();
+    expect(state.compactionMethod).toBe("cache-aware");
+    expect(state.compactionMethods?.find(item => item.id === "cache-aware")).toMatchObject({ available: false, reason: expect.stringContaining("Live provider context") });
+    expect(state.cacheMaintenanceStatus).toMatchObject({ state: "inactive", action: "compact" });
+    await f.client.setCacheAwareTargetTokens(2000);
+    await f.client.prompt("Old synthetic evidence " + "important previous context ".repeat(3000));
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "first answer");
+    await f.client.prompt("Latest synthetic work " + "recent evidence ".repeat(300));
+    await waitFor(async () => !(await f.client.getState()).isStreaming, "second answer");
+    const result = await f.client.compact() as { details: { method: string; requestedMethod: string } };
+    expect(result.details).toMatchObject({ method: "standalone", requestedMethod: "cache-aware" });
+    const requests = (await readFile(path.join(f.directory, "requests.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line) as { kind: string });
+    expect(requests.filter(request => request.kind === "aside")).toEqual([]);
   } finally { await f.cleanup(); }
 }, 30_000);

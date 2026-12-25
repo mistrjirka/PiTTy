@@ -443,6 +443,19 @@ export function composeModelProvider(providerId, base, modelConfig, extension) {
             return sideQuestion.call(base, model, context, options);
         }, undefined, options?.signal);
     }
+    // A JSON-defined OpenAI-compatible provider uses the same stateless chat API
+    // for normal requests as the built-in providers. An independent request can
+    // replay the captured prefix without owning a live conversation/continuation.
+    // Do not infer this capability for native extensions, mixed/unknown APIs,
+    // or an extension-provided stream. The session still rejects unsafe wire hooks.
+    if (!base && config && !extension && provider.getModels().length > 0 &&
+        provider.getModels().every((model) => model.api === "openai-completions")) {
+        provider.streamSideQuestion = (model, context, options) => lazyStream(model, async () => {
+            if (model.api !== "openai-completions")
+                throw new Error(`Provider ${providerId} has no safe side-question implementation for "${model.api}"`);
+            return streamWith(model, context, { ...options, disableContinuation: true }, true);
+        }, undefined, options?.signal);
+    }
     const fetchDeferred = base?.fetchDeferred;
     if (fetchDeferred) {
         provider.fetchDeferred = (model, handle, options) => fetchDeferred(model, handle, options);

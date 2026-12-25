@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix the cache-aware compaction selector for custom local providers. Standard JSON-configured OpenAI chat-completions endpoints can replay the captured conversation prefix in an isolated summary request. Cache hits depend on the endpoint retaining that prefix; the UI does not promise cache savings or a cache-expiry timer when the provider cannot report a lifetime.
+- Cache-aware remains selectable as a global preference even when the current model uses a standalone summary instead. Native live-context providers, mixed/unknown APIs and non-replayable request transforms are not treated as isolated compaction. The settings panel shows the fallback and reports failed or unchanged policy saves instead of silently ignoring input.
+
 ## 1.3.13
 
 - Codex browser login now opens the default browser automatically. Use F2 to retry and F3 to copy the complete sign-in link. Login controls stay visible on small terminals. Linux Herdr sessions can recover missing desktop settings.

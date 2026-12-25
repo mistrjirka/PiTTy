@@ -19,13 +19,17 @@ export function compactionMethodRows(state: Pick<RpcSessionState, "compactionMet
 		const reason = state?.compactionMethod === undefined
 			? "Requires a Pi runtime with compaction policy support"
 			: capability?.reason ?? (method === "extension" ? "One-round compaction is not loaded" : "Unavailable for this provider");
+		// The method is a persistent preference, not the current provider's
+		// capability. The runtime can safely fall back to a standalone summary
+		// on this model and reuse a cached request after a model switch.
+		const standalone = method === "cache-aware" && state?.compactionMethod !== undefined && !available;
 		return {
 			id: "method:" + method,
 			label: COMPACTION_METHOD_LABELS[method],
-			summary: available
-				? method === "cache-aware" ? "Use the current conversation cache" : "Use the configured audit and execution models"
+			summary: standalone ? "Standalone summary on this model" : available
+				? method === "cache-aware" ? "Reuse the current conversation cache when possible" : "Use the configured audit and execution models"
 				: reason,
-			...(!available ? { disabledReason: reason } : {}),
+			...(standalone ? { detail: reason } : !available ? { disabledReason: reason } : {}),
 		};
 	});
 }

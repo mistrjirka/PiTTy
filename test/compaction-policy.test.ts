@@ -16,7 +16,10 @@ describe("compaction policy choices", () => {
 			{ id: "cache-aware", available: false, reason: "No isolated cache operation" },
 			{ id: "extension", available: false, reason: "Extension disabled" },
 		] }, true);
-		expect(rows.map((row) => row.disabledReason)).toEqual(["No isolated cache operation", "Extension disabled"]);
+		expect(rows[0]?.disabledReason).toBeUndefined();
+		expect(rows[0]?.summary).toContain("Standalone summary");
+		expect(rows[0]?.detail).toBe("No isolated cache operation");
+		expect(rows[1]?.disabledReason).toBe("Extension disabled");
 		expect(compactionMethodRows(undefined, true).every((row) => row.disabledReason)).toBe(true);
 	});
 	test("offers compact, keep-warm and off and returns to the compaction menu", () => {
