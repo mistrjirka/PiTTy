@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.13
+
+- Codex browser login now opens the default browser automatically. Use F2 to retry and F3 to copy the complete sign-in link. Login controls stay visible on small terminals. Linux Herdr sessions can recover missing desktop settings.
+
 ## 1.3.12
 
 - OpenCode Go and OpenCode model selectors now use the latest validated remote catalog to determine which built-in chat models are selectable. Retired aliases no longer reappear from bundled model metadata after refresh. Offline fallback and explicit historical model lookup remain available; no model is silently substituted.
