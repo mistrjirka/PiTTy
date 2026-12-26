@@ -45,3 +45,10 @@ describe("provider connection service", () => {
     expect(calls).toEqual(["login:openai-codex:oauth", "logout:openai-codex"]);
   });
 });
+
+test("a started desktop opener can still fail and must not echo the URL", async () => {
+  const { desktopAction } = await import("../src/integrations/login-desktop.ts");
+  await expect(desktopAction(process.execPath, ["-e", "process.exit(3)", "https://example.test/"], process.env))
+    .rejects.toThrow("Desktop action failed");
+  await expect(desktopAction("pitty-missing-opener-test", [], process.env)).rejects.toThrow();
+});

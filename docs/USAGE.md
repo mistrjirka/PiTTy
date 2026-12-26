@@ -56,7 +56,7 @@ Type `/` to open command suggestions. PiTTy merges its local commands with exten
 | `/sidebar` | Enable or disable the sidebar |
 | `/settings` or `/status` | Show current UI and Pi settings |
 
-`/login` is not implemented through Pi's current RPC interface. PiTTy displays guidance to run `pi` directly and use `/login` there; the resulting Pi credentials are then available to PiTTy.
+Open `/login` for provider connections. For OpenAI Codex choose **Sign in** then **Browser login**. PiTTy opens the default browser. Use **F2** to retry or **F3** to copy the full link. For API keys use `/login` in Pi directly.
 
 ## Keyboard and mouse controls
 
@@ -255,7 +255,7 @@ Image attachments in tool results appear as bounded inline previews, not Base64 
 
 ### Login is unavailable
 
-Run the regular `pi` interface, complete `/login`, exit Pi, and start PiTTy again.
+In Herdr the browser and desktop clipboard are on the machine running PiTTy. If the browser is on a different machine, choose **Device code login** when available. Use **Show link** only on a private screen. If a provider is unavailable, complete `/login` in Pi and restart the PiTTy tab.
 
 ### Background jobs
 

@@ -1,5 +1,5 @@
 /** Provider login through Pi's existing credential store, never PiTTy config files. */
-import { spawn } from "node:child_process";
+import { desktopAction, loginDesktop } from "./login-desktop.ts";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { AuthInteraction, AuthType } from "@earendil-works/pi-ai";
 
@@ -38,11 +38,7 @@ export function browserLoginUrl(value: string): string {
 export async function openBrowserUrl(rawUrl: string): Promise<void> {
   const url = browserLoginUrl(rawUrl);
   const command = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(command, [url], { detached: true, stdio: "ignore", shell: false });
-    child.once("error", reject);
-    child.once("spawn", () => { child.unref(); resolve(); });
-  });
+  await desktopAction(command, [url], await loginDesktop());
 }
 
 /** Create this service on demand. It shares Pi's locked auth.json, not a token copy. */
