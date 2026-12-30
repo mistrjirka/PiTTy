@@ -28,7 +28,7 @@ test("refresh selects exact maintained sources, not pins, forks, duplicates or l
 test("refresh updates only installed unpinned entries and leaves settings unchanged", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pitty-refresh-"));
   roots.push(root);
-  const settings = { packages: [{ source: "npm:pi-web-access", extensions: [] }, "npm:pi-bg-bash", "npm:pi-diet-semble@1.2.3"] };
+  const settings = { packages: [{ source: "npm:pi-web-access", extensions: [] }, "git:github.com/mistrjirka/pi-eigen-memory", "npm:pi-diet-semble@1.2.3"] };
   const original = JSON.stringify(settings);
   fs.writeFileSync(path.join(root, "settings.json"), original);
   const dir = path.join(root, "web");

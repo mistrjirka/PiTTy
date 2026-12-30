@@ -19,7 +19,7 @@ const HELP = `Usage: pitty founders-setup [options]
 Install our Pi plugins, the recommended tools, and curated skills and agents.
 Existing credentials, model defaults, unrelated packages and custom agents stay in place.
 
-  --refresh-installed     Update only installed, unpinned maintained packages
+  --refresh-installed     Update maintained packages and apply audited catalog pins
   --check                 Report missing setup; exit 1 when changes are needed
   --dry-run               Show the plan without installing or changing files
   --agent-dir <path>       Pi agent directory (default: PI_CODING_AGENT_DIR or ~/.pi/agent)
@@ -240,8 +240,15 @@ export function packageReady(entry, directory) {
   try {
     const metadata = JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
     const minimum = maintainedMinimum(entry);
+    // A user-selected local checkout or different explicit npm pin is not the
+    // managed default. Validate an exact custom version without overriding it.
+    const version = entry.pinUnversionedOnRefresh
+      ? (sourceIdentity(entry.source) === "npm:" + entry.names[0]
+        ? entry.source.slice(("npm:" + entry.names[0] + "@").length).match(/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/)?.[0]
+        : undefined)
+      : entry.version;
     return entry.names.includes(metadata.name) &&
-      (!entry.version || metadata.version === entry.version) &&
+      (!version || metadata.version === version) &&
       (!minimum || meetsMinimumVersion(metadata.version, minimum)) &&
       entry.files.every((file) => fs.existsSync(path.join(directory, file)));
   } catch { return false; }
@@ -275,15 +282,21 @@ function providerStatus(settings, log) {
 }
 
 /** Only exact maintained package identities are owned by this upgrade path.
- * Pins, custom forks, local packages and resource filters are never rewritten. */
+ * Preserve custom pins, forks, local packages and resource filters. An audited
+ * catalog pin can migrate its former unversioned source after validation. */
 export function refreshableFoundersPackages(settings, catalog = foundersCatalog(), base = process.cwd()) {
   const packages = settings.packages ?? [];
   return catalog.flatMap((entry) => {
-    if (entry.version) return [];
+    if (entry.version && !entry.pinUnversionedOnRefresh) return [];
     const identity = sourceIdentity(entry.source, base);
     const matches = packages.map(packageSource).filter(source => sourceIdentity(source, base) === identity);
     if (matches.length !== 1) return [];
     const source = matches[0];
+    if (entry.pinUnversionedOnRefresh && entry.version && identity.startsWith("npm:")) {
+      if (source === identity) return [{ ...entry, migrateFrom: source }];
+      if (source === entry.source) return [entry];
+      return []; // An explicit different version is the user's choice.
+    }
     if (identity.startsWith("npm:") ? source !== identity : !identity.startsWith("git:") || githubSourceRef(source)) return [];
     return [{ ...entry, source }];
   });
@@ -309,7 +322,8 @@ export async function refreshInstalledFounders(options = {}) {
   const appRoot = path.resolve(options.appRoot ?? env.PITTY_APP_ROOT ?? releaseRoot);
   const agentDir = path.resolve(options.agentDir ?? env.PI_CODING_AGENT_DIR ?? path.join(os.homedir(), ".pi", "agent"));
   const log = options.log ?? console.log;
-  const { value: settings } = readSettings(path.join(agentDir, "settings.json"));
+  const settingsFile = path.join(agentDir, "settings.json");
+  const { value: settings } = readSettings(settingsFile);
   const entries = refreshableFoundersPackages(settings, options.catalog ?? foundersCatalog(), agentDir);
   if (!entries.length) {
     log("No unpinned maintained Pi packages are configured.");
@@ -325,18 +339,39 @@ export async function refreshInstalledFounders(options = {}) {
   let failures = 0;
   let updated = 0;
   for (const entry of entries) {
-    const directory = manager.getInstalledPath(entry.source, "user");
-    if (!directory) { log("Skipped missing package: " + entry.source); continue; }
-    if (options.dryRun) { log("Would refresh: " + entry.source); continue; }
+    const directory = manager.getInstalledPath(entry.migrateFrom ?? entry.source, "user");
+    if (!directory) {
+      if (entry.pinUnversionedOnRefresh) {
+        failures++;
+        log("Could not refresh " + entry.source + ": configured package is missing; run founders-setup.");
+      } else log("Skipped missing package: " + entry.source);
+      continue;
+    }
+    if (entry.pinUnversionedOnRefresh && !entry.migrateFrom && packageReady(entry, directory)) {
+      log("Verified maintained pin: " + entry.source);
+      continue;
+    }
+    if (options.dryRun) { log("Would refresh: " + entry.source + (entry.migrateFrom ? " (replace " + entry.migrateFrom + ")" : "")); continue; }
     try {
       assertAutomaticUpdateSafe(entry, directory);
-      // Install the exact configured, unpinned source, without the settings writer.
-      // Unlike a broad Pi update, this never touches project packages or pins.
+      // Install only this maintained source, without Pi's settings writer.
+      // Validate before migrating an existing unversioned setting.
       await manager.install(entry.source);
       const installed = manager.getInstalledPath(entry.source, "user");
       if (!installed) throw new Error("Package directory missing after refresh.");
       if (entry.build) await (options.buildPackage ?? buildPackage)(entry, installed);
       if (!packageReady(entry, installed)) throw new Error("Package validation failed.");
+      if (entry.migrateFrom) {
+        const identity = sourceIdentity(entry.source, agentDir);
+        const matches = (value) => (value.packages ?? []).filter(item => sourceIdentity(packageSource(item), agentDir) === identity);
+        const current = readSettings(settingsFile).value;
+        if (matches(current).length !== 1 || !isDeepStrictEqual(matches(current), matches(settings)))
+          throw new Error("Package settings changed during refresh; the audited package is cached, but settings were not changed. Run founders-setup again.");
+        const packages = current.packages.map(item => packageSource(item) !== entry.migrateFrom ? item
+          : typeof item === "string" ? entry.source : { ...item, source: entry.source });
+        atomicWrite(settingsFile, JSON.stringify({ ...current, packages }, null, 2) + "\n");
+        log("Pinned maintained package: " + entry.migrateFrom + " -> " + entry.source);
+      }
       if (entry.id === "skills" && fs.existsSync(readFoundersReceipt(agentDir).receiptFile)) {
         const agents = planAgents(installed, agentDir);
         installAgents(agents);

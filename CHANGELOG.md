@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.15
+
+- Keep the maintained pi-bg-bash package at 0.8.0 while the private Pi runtime remains at 1.10.0. Upgrades migrate only the former unversioned package source after validating the installed pin, preserving resource filters and unrelated settings. Custom pins are not replaced.
+
 ## 1.3.14
 
 - Fix the cache-aware compaction selector for custom local providers. Standard JSON-configured OpenAI chat-completions endpoints can replay the captured conversation prefix in an isolated summary request. Cache hits depend on the endpoint retaining that prefix; the UI does not promise cache savings or a cache-expiry timer when the provider cannot report a lifetime.

@@ -310,7 +310,8 @@ describe("founders source matching and command boundary", () => {
     expect(catalog.find((entry) => entry.id === "memory")?.source).toBe("git:github.com/mistrjirka/pi-eigen-memory");
     expect(catalog.find((entry) => entry.id === "skills")?.source).toBe("git:https://github.com/mistrjirka/PiTTy-Skills.git");
     expect(catalog.find((entry) => entry.id === "btw")?.source).toBe("git:https://github.com/mistrjirka/PiTTy-BTW.git");
-    expect(catalog.find((entry) => entry.id === "background")?.source).toBe("npm:pi-bg-bash");
+    expect(catalog.find((entry) => entry.id === "background")?.source).toBe("npm:pi-bg-bash@0.8.0");
+    expect(catalog.find((entry) => entry.id === "background")?.version).toBe("0.8.0");
     expect(catalog.find((entry) => entry.id === "code")?.source).toBe("npm:pi-code-tool@0.6.2");
     const doppel = catalog.find((entry) => entry.id === "doppelclaude");
     expect(doppel?.files).toContain("packages/pi-doppelclaude/dist/pi-side-question.js");

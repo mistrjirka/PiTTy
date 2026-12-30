@@ -24,5 +24,5 @@ export function packageReady(entry: FoundersPackage, directory: string | undefin
 export function managedRuntimeReady(appRoot: string): boolean;
 export function setupFounders(options?: FoundersOptions): Promise<{ exitCode: number; changed: boolean }>;
 export function main(args?: string[], options?: FoundersOptions): Promise<number>;
-export function refreshableFoundersPackages(settings: import("./founders-state.mjs").FoundersSettings, catalog?: FoundersPackage[], base?: string): FoundersPackage[];
+export function refreshableFoundersPackages(settings: import("./founders-state.mjs").FoundersSettings, catalog?: FoundersPackage[], base?: string): (FoundersPackage & { migrateFrom?: string })[];
 export function refreshInstalledFounders(options?: FoundersOptions): Promise<{ exitCode: number; changed: boolean }>;

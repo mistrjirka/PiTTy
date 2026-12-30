@@ -50,8 +50,10 @@ export const FOUNDERS_PACKAGES = [
     names: ["pi-diet-semble"], files: ["index.ts"], replaces: [],
   },
   {
-    id: "background", source: "npm:pi-bg-bash",
+    // 0.9.x requires Pi 1.12+. The managed 1.10 runtime uses the last audited release.
+    id: "background", source: "npm:pi-bg-bash@0.8.0",
     names: ["pi-bg-bash"], files: ["src/index.ts"], replaces: [],
+    version: "0.8.0", pinUnversionedOnRefresh: true,
   },
   {
     id: "code", source: "npm:pi-code-tool@0.6.2",
